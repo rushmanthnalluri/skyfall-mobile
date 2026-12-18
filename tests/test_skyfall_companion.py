@@ -98,6 +98,15 @@ class SkyfallCompanionTests(unittest.TestCase):
             await asyncio.sleep(0.05)
             self.assertTrue(any(e["type"] == "NOTIFICATION_POSTED" for e in hub.events))
 
+            # Keep media negotiation out of the notification log and isolate viewers.
+            for session in ("one", "two"):
+                await ws_client.send_text(json.dumps({
+                    "method": "webrtc/offer",
+                    "params": {"sessionId": session, "sdp": "test description"},
+                }))
+            await asyncio.sleep(0.05)
+            self.assertFalse(any(e["type"] == "webrtc/offer" for e in hub.events))
+
             # Device answers an RPC dispatched by the hub
             async def device_responder():
                 frame = await ws_client.recv()
@@ -130,6 +139,12 @@ class SkyfallCompanionTests(unittest.TestCase):
                 with urllib.request.urlopen(f"http://127.0.0.1:{http_port}/api/devices") as resp:
                     devs = json.loads(resp.read().decode())
                     self.assertEqual(devs["devices"][0]["name"], "Google Pixel 9")
+                endpoint = f"http://127.0.0.1:{http_port}/api/signals?deviceId=pixel-9&sessionId="
+                with urllib.request.urlopen(endpoint + "two") as resp:
+                    signals = json.loads(resp.read())["signals"]
+                    self.assertEqual([s["payload"]["sessionId"] for s in signals], ["two"])
+                with urllib.request.urlopen(endpoint + "unknown") as resp:
+                    self.assertEqual(json.loads(resp.read())["signals"], [])
             finally:
                 httpd.shutdown()
                 httpd.server_close()

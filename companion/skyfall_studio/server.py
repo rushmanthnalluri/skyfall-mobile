@@ -14,7 +14,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Deque, Dict, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from .planner import relay
 from ..skyfall_sdk import SkyfallAdbBridge, SkyfallClient
@@ -40,6 +40,7 @@ class ReverseHubState:
         self.loop = loop
         self.devices: Dict[str, ConnectedDevice] = {}
         self.events: Deque[Dict[str, Any]] = deque(maxlen=250)
+        self.signals: Deque[Dict[str, Any]] = deque(maxlen=512)
         self.adb_client: Optional[SkyfallClient] = None
         self.adb_device_id: Optional[str] = None
 
@@ -132,7 +133,11 @@ class ReverseHubState:
                     method = msg.get("method")
                     params = msg.get("params", {})
                     if method == "events/device" and isinstance(params, dict):
-                        self.events.appendleft({"deviceId": device_id, **params})
+                        self.events.appendleft({**params, "deviceId": device_id})
+                    elif method in ("webrtc/offer", "webrtc/answer", "webrtc/ice", "stream/stopped",
+                                    "stream/ready", "stream/error") and isinstance(params, dict):
+                        if self.devices.get(device_id) is device:
+                            self.signals.append({"deviceId": device_id, "type": method, "payload": params})
                     elif method:
                         self.events.appendleft(
                             {
@@ -211,6 +216,7 @@ def make_http_handler(hub: ReverseHubState):
             raw = json.dumps(data).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
@@ -228,6 +234,17 @@ def make_http_handler(hub: ReverseHubState):
             if parsed.path == "/api/devices":
                 self._send_json(200, {"devices": hub.list_devices()})
                 return
+            if parsed.path == "/api/signals":
+                query = parse_qs(parsed.query)
+                device = query.get("deviceId", [""])[0]
+                session = query.get("sessionId", [""])[0]
+                if not device or not session:
+                    self._send_json(400, {"error": "deviceId and sessionId are required"})
+                    return
+                frames = [frame for frame in list(hub.signals)
+                          if frame["deviceId"] == device and frame["payload"].get("sessionId") == session]
+                self._send_json(200, {"signals": frames})
+                return
             if parsed.path == "/api/events":
                 self._send_json(200, {"events": list(hub.events)})
                 return
@@ -236,6 +253,10 @@ def make_http_handler(hub: ReverseHubState):
         def do_POST(self) -> None:
             if self.path == "/v1/chat/completions":
                 return relay(self)
+            origin = self.headers.get("Origin")
+            if origin and origin != "http://" + self.headers.get("Host", ""):
+                self._send_json(403, {"error": "Cross-origin control is disabled"})
+                return
             parsed = urlparse(self.path)
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
@@ -258,12 +279,14 @@ def make_http_handler(hub: ReverseHubState):
                 if hub.loop is None:
                     self._send_json(500, {"status": "error", "error": "Async loop unavailable"})
                     return
+                # Allow Android time to present the screen capture prompt.
+                timeout = 40.0 if method == "stream/start" else 20.0
                 fut = asyncio.run_coroutine_threadsafe(
-                    hub.rpc_call(device_id, method, params),
+                    hub.rpc_call(device_id, method, params, timeout=timeout),
                     hub.loop,
                 )
                 try:
-                    res = fut.result(timeout=25.0)
+                    res = fut.result(timeout=timeout + 5.0)
                     self._send_json(200, {"status": "success", "result": res})
                 except Exception as exc:
                     self._send_json(400, {"status": "error", "error": str(exc)})

@@ -169,6 +169,13 @@
                 android:text="Reverse Uplink: Disconnected"
                 android:textColor="@color/skyfall_text_secondary"
                 android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnPrepareShare"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/prepare_sharing" />
         </LinearLayout>
 
         <!-- Auth Token Card -->

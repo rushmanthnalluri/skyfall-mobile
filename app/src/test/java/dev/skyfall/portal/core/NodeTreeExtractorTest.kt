@@ -80,6 +80,21 @@ class NodeTreeExtractorTest {
         assertEquals(3, unfiltered.interactiveElements.size)
     }
 
+    @Test fun allFiveHudCategoriesHaveStableIndices() {
+        val box = UiBounds(0,0,120,120)
+        val nodes = listOf(
+            FakeNode("Button",box,isClickable=true),
+            FakeNode("CheckBox",box,isClickable=true,isCheckable=true),
+            FakeNode("Input",box,isEditable=true,isFocusable=true),
+            FakeNode("List",box,isScrollable=true),
+            FakeNode("View",box,isFocusable=true),
+        )
+        val result = NodeTreeExtractor().extract(nodes,480,800).interactiveElements
+        assertEquals(listOf(NodeCategory.CLICKABLE,NodeCategory.CHECKABLE,NodeCategory.EDITABLE,
+            NodeCategory.SCROLLABLE,NodeCategory.FOCUSABLE),result.map { it.category })
+        assertEquals((0..4).toList(),result.map { it.index })
+    }
+
     @Test
     fun `guard prevents cyclic node infinite recursion and respects depth limit`() {
         val parent = FakeNode("android.widget.LinearLayout", UiBounds(0, 0, 500, 500))

@@ -31,6 +31,7 @@ import dev.skyfall.portal.databinding.ActivityMainBinding
 import dev.skyfall.portal.events.SkyfallNotificationListener
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.transport.ReverseUplinkService
+import dev.skyfall.portal.streaming.WebRtcStreamManager
 import dev.skyfall.portal.voice.*
 import org.json.JSONObject
 
@@ -57,13 +58,24 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         binding.btnVoice.text = if (Sessions.running()) "Stop session" else "Start voice"
+        binding.btnPrepareShare.post(shareStatus)
         ConfigStore.addChangeListener(configListener)
         refreshUi()
     }
 
     override fun onPause() {
+        binding.btnPrepareShare.removeCallbacks(shareStatus)
         ConfigStore.removeChangeListener(configListener)
         super.onPause()
+    }
+
+    private val shareStatus = object : Runnable {
+        override fun run() {
+            val sharing = WebRtcStreamManager.isSharing()
+            val label = getString(if (sharing) R.string.stop_sharing else R.string.prepare_sharing)
+            if (binding.btnPrepareShare.text != label) binding.btnPrepareShare.text = label
+            binding.btnPrepareShare.postDelayed(this, 1000)
+        }
     }
 
     private fun setupInteractions() {
@@ -104,6 +116,26 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Bearer token rotated", Toast.LENGTH_SHORT).show()
         }
 
+        binding.btnPrepareShare.setOnClickListener {
+            when {
+                WebRtcStreamManager.isSharing() -> WebRtcStreamManager.stopSharing()
+                !ConfigStore.autoAcceptScreenShare -> Toast.makeText(this, R.string.share_opt_in, Toast.LENGTH_LONG).show()
+                !ReverseUplinkService.isConnected -> Toast.makeText(this, R.string.share_connect, Toast.LENGTH_LONG).show()
+                else -> {
+                    binding.btnPrepareShare.isEnabled = false
+                    Thread({
+                        val approved = runCatching { WebRtcStreamManager.prepareShare(applicationContext) }.isSuccess
+                        runOnUiThread {
+                            if (!isDestroyed) {
+                                binding.btnPrepareShare.isEnabled = true
+                                Toast.makeText(this, if (approved) R.string.share_ready else R.string.share_failed,
+                                    Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }, "SkyfallShareRequest").start()
+                }
+            }
+        }
         binding.btnConfigureUplink.setOnClickListener {
             showReverseUplinkDialog()
         }

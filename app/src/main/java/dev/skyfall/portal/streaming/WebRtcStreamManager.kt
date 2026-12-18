@@ -5,6 +5,13 @@ import android.media.projection.MediaProjection
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.service.GestureController
+import dev.skyfall.portal.transport.ReverseUplinkService
+import java.nio.charset.StandardCharsets
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 import org.webrtc.DataChannel
@@ -17,16 +24,13 @@ import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
-import org.webrtc.SdpObserver
 import org.webrtc.ScreenCapturerAndroid
+import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoCapturer
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
-import java.nio.charset.StandardCharsets
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Manages live WebRTC screen streaming sessions over reverse uplink signaling,
@@ -42,10 +46,15 @@ object WebRtcStreamManager {
         val sessionId: String,
         val peerConnection: PeerConnection,
         var controlChannel: DataChannel? = null,
+        @Volatile var connected: Boolean = false,
     )
 
     private var factory: PeerConnectionFactory? = null
     private var eglBase: EglBase? = null
+    private val cleanup = Executors.newSingleThreadScheduledExecutor { Thread(it, "SkyfallStreamCleanup").apply { isDaemon = true } }
+    private val generation = AtomicLong()
+    @Volatile private var grant: ScreenCaptureService.Companion.Grant? = null
+    fun isSharing() = grant != null
     private var videoCapturer: VideoCapturer? = null
     private var videoSource: VideoSource? = null
     private var videoTrack: VideoTrack? = null
@@ -57,38 +66,82 @@ object WebRtcStreamManager {
     @Volatile
     var signalingSink: SignalingSink? = null
 
+    /** Only the local dashboard can prepare a share. Android still grants the projection. */
+    @Synchronized
+    fun prepareShare(context: Context) {
+        check(ConfigStore.autoAcceptScreenShare && ReverseUplinkService.isConnected)
+        check(grant == null)
+        val ticket = generation.get()
+        val approved = ScreenCaptureService.requestGrant(context) ?: error("Screen sharing was not approved")
+        grant = approved
+        try {
+            check(ticket == generation.get() && ReverseUplinkService.isConnected && ConfigStore.autoAcceptScreenShare)
+            ensureCapturePipeline(context, JSONObject())
+            cleanup.schedule({
+                synchronized(WebRtcStreamManager) {
+                    if (grant === approved && sessions.values.none { it.connected }) {
+                        stopStream(reason = "approval_expired")
+                    }
+                }
+            }, 60, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            releaseCapturePipeline()
+            throw e
+        }
+    }
+
     @Synchronized
     fun startStream(context: Context, params: JSONObject): JSONObject {
         val sessionId = params.optString("sessionId").takeIf { it.isNotBlank() }
             ?: UUID.randomUUID().toString()
 
-        if (!sessions.containsKey(sessionId) && sessions.size >= ConfigStore.streamSessionLimit) {
-            throw IllegalStateException("Concurrent stream session limit (${ConfigStore.streamSessionLimit}) reached")
-        }
+        require(!sessions.containsKey(sessionId)) { "Stream session already active" }
+        checkViewerAdmission(sessions.size, ConfigStore.streamSessionLimit, ConfigStore.autoAcceptScreenShare)
 
-        if (!ScreenCaptureService.hasProjectionConsent()) {
-            val granted = ScreenCaptureService.requestConsentIfNeeded(context)
-            if (!granted) {
-                return JSONObject().apply {
-                    put("status", "prompting_user")
-                    put("sessionId", sessionId)
-                }
-            }
+        val ticket = generation.get()
+        if (videoCapturer == null) {
+            grant = ScreenCaptureService.requestGrant(context)
+                ?: throw IllegalStateException("Screen sharing consent denied or timed out")
+        } else if (sessions.isEmpty() && !ConfigStore.autoAcceptScreenShare) {
+            releaseCapturePipeline()
+            error("Pre-approved screen sharing was disabled")
         }
+        try {
+            check(ticket == generation.get() && ReverseUplinkService.isConnected) { "Uplink closed" }
+            ensureCapturePipeline(context, params)
+            return startPeer(sessionId, params)
+        } catch (e: Exception) {
+            stopStream(sessionId, "start_failed")
+            throw e
+        }
+    }
 
-        ensureCapturePipeline(context, params)
+    internal fun checkViewerAdmission(count: Int, limit: Int, autoAccept: Boolean) {
+        check(count < limit) { "Concurrent stream session limit ($limit) reached" }
+        check(count == 0 || autoAccept) { "Additional viewers are disabled on the device" }
+    }
+
+    private fun startPeer(sessionId: String, params: JSONObject): JSONObject {
         val iceServers = parseIceServers(params.optJSONArray("iceServers"))
         val pc = createPeerConnection(sessionId, iceServers)
             ?: throw IllegalStateException("Failed to initialize WebRTC PeerConnection")
+
+        val session = StreamSession(sessionId, pc)
+        sessions[sessionId] = session
+        cleanup.schedule({
+            synchronized(WebRtcStreamManager) {
+                if (sessions[sessionId] === session && !session.connected) {
+                    stopStream(sessionId, "connection_timeout")
+                }
+            }
+        }, 60, TimeUnit.SECONDS)
 
         val streamIds = listOf("skyfall-stream")
         videoTrack?.let { pc.addTrack(it, streamIds) }
 
         val dataChannel = pc.createDataChannel("skyfall-control", DataChannel.Init().apply { ordered = true })
+        session.controlChannel = dataChannel
         attachControlChannel(dataChannel)
-
-        sessions[sessionId]?.peerConnection?.close()
-        sessions[sessionId] = StreamSession(sessionId, pc, dataChannel)
 
         val waitForOffer = params.optBoolean("waitForOffer", false)
         if (!waitForOffer) {
@@ -156,29 +209,23 @@ object WebRtcStreamManager {
         return JSONObject().put("sessionId", session.sessionId).put("added", true)
     }
 
+    fun stopSharing(reason: String = "stopped_on_device") {
+        generation.incrementAndGet()
+        cleanup.execute { stopStream(reason = reason) }
+    }
+
     @Synchronized
     fun stopStream(sessionId: String? = null, reason: String = "stopped_by_client"): JSONObject {
-        if (!sessionId.isNullOrBlank()) {
-            sessions.remove(sessionId)?.let {
-                it.controlChannel?.close()
-                it.peerConnection.close()
-                signalingSink?.sendSignal(
-                    "stream/stopped",
-                    JSONObject().put("sessionId", sessionId).put("reason", reason),
-                )
-            }
-        } else {
-            val ids = sessions.keys.toList()
-            for (id in ids) {
-                sessions.remove(id)?.let {
-                    it.controlChannel?.close()
-                    it.peerConnection.close()
-                    signalingSink?.sendSignal(
-                        "stream/stopped",
-                        JSONObject().put("sessionId", id).put("reason", reason),
-                    )
-                }
-            }
+        val ids = if (sessionId.isNullOrBlank()) sessions.keys.toList() else listOf(sessionId)
+        for (id in ids) {
+            val removed = sessions.remove(id) ?: continue
+            runCatching { removed.controlChannel?.close() }
+            runCatching { removed.controlChannel?.dispose() }
+            runCatching { removed.peerConnection.dispose() }
+            signalingSink?.sendSignal(
+                "stream/stopped",
+                JSONObject().put("sessionId", id).put("reason", reason),
+            )
         }
 
         if (sessions.isEmpty()) {
@@ -202,7 +249,7 @@ object WebRtcStreamManager {
         }
 
         if (videoCapturer != null) return
-        val projData = ScreenCaptureService.projectionResultData
+        val projData = grant?.data
             ?: throw IllegalStateException("MediaProjection token unavailable")
 
         val (scrW, scrH, _) = StateHub.readDisplayMetrics(context)
@@ -221,19 +268,23 @@ object WebRtcStreamManager {
             projData,
             object : MediaProjection.Callback() {
                 override fun onStop() {
-                    stopStream(reason = "media_projection_revoked")
+                    // WebRTC callbacks may run on the capture thread, which stopCapture joins.
+                    cleanup.execute {
+                        synchronized(WebRtcStreamManager) {
+                            if (grant?.data === projData) stopStream(reason = "media_projection_revoked")
+                        }
+                    }
                 }
             },
         )
         val pcf = factory!!
         val helper = SurfaceTextureHelper.create("SkyfallScreenCapture", eglBase!!.eglBaseContext)
         val source = pcf.createVideoSource(true)
-        capturer.initialize(helper, context.applicationContext, source.capturerObserver)
-        capturer.startCapture(dims.width, dims.height, fps)
-
         videoCapturer = capturer
         surfaceHelper = helper
         videoSource = source
+        capturer.initialize(helper, context.applicationContext, source.capturerObserver)
+        capturer.startCapture(dims.width, dims.height, fps)
         videoTrack = pcf.createVideoTrack("skyfall-video", source).apply { setEnabled(true) }
     }
 
@@ -248,6 +299,8 @@ object WebRtcStreamManager {
         videoSource = null
         surfaceHelper = null
         captureDimensions = null
+        grant?.close()
+        grant = null
     }
 
     private fun createPeerConnection(
@@ -274,7 +327,12 @@ object WebRtcStreamManager {
                 }
 
                 override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                    if (state == PeerConnection.IceConnectionState.CONNECTED) {
+                    if (state == PeerConnection.IceConnectionState.CONNECTED ||
+                        state == PeerConnection.IceConnectionState.COMPLETED
+                    ) {
+                        val peer = sessions[sessionId] ?: return
+                        if (peer.connected) return
+                        peer.connected = true
                         signalingSink?.sendSignal(
                             "stream/ready",
                             JSONObject().put("sessionId", sessionId),
@@ -282,7 +340,12 @@ object WebRtcStreamManager {
                     } else if (state == PeerConnection.IceConnectionState.FAILED ||
                         state == PeerConnection.IceConnectionState.CLOSED
                     ) {
-                        stopStream(sessionId, reason = "ice_${state.name.lowercase()}")
+                        val peer = sessions[sessionId]
+                        if (peer != null) cleanup.execute {
+                            synchronized(WebRtcStreamManager) {
+                                if (sessions[sessionId] === peer) stopStream(sessionId, reason = "ice_${state.name.lowercase()}")
+                            }
+                        }
                     }
                 }
 

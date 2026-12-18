@@ -104,12 +104,13 @@ class OverlayCanvasView(context: Context) : View(context) {
         }
     }
 
-    private fun colorForCategory(category: NodeCategory): Int = when (category) {
-        NodeCategory.CLICKABLE -> Color.parseColor("#38BDF8")
-        NodeCategory.EDITABLE -> Color.parseColor("#FBBF24")
-        NodeCategory.SCROLLABLE -> Color.parseColor("#A78BFA")
-        NodeCategory.CHECKABLE -> Color.parseColor("#34D399")
-        NodeCategory.FOCUSABLE -> Color.parseColor("#60A5FA")
-        NodeCategory.TEXT -> Color.parseColor("#94A3B8")
-    }
+}
+
+internal fun colorForCategory(category: NodeCategory): Int = when (category) {
+    NodeCategory.CLICKABLE -> Color.parseColor("#38BDF8")
+    NodeCategory.EDITABLE -> Color.parseColor("#FBBF24")
+    NodeCategory.SCROLLABLE -> Color.parseColor("#A78BFA")
+    NodeCategory.CHECKABLE -> Color.parseColor("#34D399")
+    NodeCategory.FOCUSABLE -> Color.parseColor("#60A5FA")
+    NodeCategory.TEXT -> Color.parseColor("#94A3B8")
 }

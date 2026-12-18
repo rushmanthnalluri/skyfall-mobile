@@ -92,7 +92,20 @@ adb shell am start -n dev.skyfall.portal/.ui.MainActivity
 
 Enable **Skyfall Portal Bridge** in **Settings -> Accessibility**, and optionally grant **Display over other apps**, **Notification Access**, and **Skyfall Keyboard**.
 
-### 2. Control via ADB ContentProvider
+### 2. Choose what Skyfall can show and share
+
+| Feature | Setup on the phone |
+| --- | --- |
+| Interactive overlay | Open **Settings → Overlay HUD**. Choose clickable, checkable, editable, scrollable and focusable highlights. Use the numbers with voice commands such as “tap five”. |
+| Local control | Enable HTTP and WebSocket under **Local Control Servers**. Use the [local API guide](docs/local-api.md) for bearer authentication and ADB ContentProvider access. |
+| Cloud control | Connect **Reverse Uplink** to a trusted WebSocket host. Use authenticated WSS outside a private development network. |
+| WebRTC | Approve the Android prompt when a viewer requests access. For [pre-approved viewers](docs/reverse-connection.md#sharing-from-the-phone), opt in and tap **Prepare screen sharing**. |
+| APK installation | Grant **Install unknown apps** to Skyfall for [single or split APKs](docs/local-api.md#apk-installation). Automatic approval is optional and subject to Android policy. |
+| Notification stream | Grant notification access, then use **Event Stream & Safety Gates** to [choose events](docs/triggers.md#event-privacy) for clients and local triggers. |
+
+Both auto-accept settings default to off. Apply changes at the bottom of Settings.
+
+### 3. Control via ADB ContentProvider
 
 ```bash
 # Retrieve your Bearer token
@@ -105,7 +118,7 @@ adb shell content query --uri content://dev.skyfall.portal/state
 adb shell content insert --uri content://dev.skyfall.portal/keyboard/input --bind base64_text:s:"SGVsbG8gU2t5ZmFsbA=="
 ```
 
-### 3. Control via Python CLI & Skyfall Studio
+### 4. Control via Python CLI & Skyfall Studio
 
 ```bash
 # Forward local ports & test connection (token auto-fetched via ADB)
@@ -117,7 +130,7 @@ python -m companion.skyfall_cli screenshot -o screen.png
 python -m companion.skyfall_cli studio
 ```
 
-Open `http://127.0.0.1:8899` in your browser, then click **Attach ADB Device** or point **Reverse Uplink** on the phone to `ws://<your-pc-ip>:8765/ws/{deviceId}`.
+Open `http://127.0.0.1:8899` in your browser, then click **Attach ADB Device** or point **Reverse Uplink** on the phone to `ws://<your-pc-ip>:8765/ws/{deviceId}` on a trusted private network. For live video, select the reverse-connected device and click **Live screen**. Approve sharing on the phone if prompted.
 
 ---
 
@@ -138,4 +151,7 @@ Open `http://127.0.0.1:8899` in your browser, then click **Attach ADB Device** o
 
 # Python SDK, RFC-6455 transport, and Reverse Hub tests
 python -m unittest discover -s tests -v
+
+# Studio viewer negotiation and cancellation with a simulated peer (Node 20+)
+node --test tests/studio_viewer.test.js
 ```

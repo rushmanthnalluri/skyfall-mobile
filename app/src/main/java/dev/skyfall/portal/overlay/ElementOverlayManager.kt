@@ -72,8 +72,14 @@ class ElementOverlayManager(
         }
         mainHandler.post {
             applyVisibility()
+            val hidden = ConfigStore.hiddenHudRoles
+            // Filtering only changes rendering. Voice commands and the API retain their indices.
             overlayView?.update(
-                newElements = if (ConfigStore.overlayEnabled) elements else emptyList(),
+                newElements = when {
+                    !ConfigStore.overlayEnabled -> emptyList()
+                    hidden.isEmpty() -> elements
+                    else -> elements.filterNot { it.category in hidden }
+                },
                 showIndexBadges = ConfigStore.overlayShowBadges,
                 offsetPx = ConfigStore.overlayOffsetPx,
             )

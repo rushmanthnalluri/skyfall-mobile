@@ -103,6 +103,7 @@ class ReverseUplinkService : Service() {
         if (instance === this) instance = null
         DeviceEventBus.unregisterListener(eventListener)
         WebRtcStreamManager.signalingSink = null
+        WebRtcStreamManager.stopSharing("uplink_closed")
         mainHandler.removeCallbacksAndMessages(null)
         activeSocket?.close(1000, "Service stopped")
         activeSocket = null
@@ -133,6 +134,8 @@ class ReverseUplinkService : Service() {
         }
 
         val gen = generationCounter.incrementAndGet()
+        isConnected = false
+        if (activeSocket != null) WebRtcStreamManager.stopSharing("uplink_closed")
         activeSocket?.close(1000, "Reconnecting")
         connectionStateLabel = "Connecting"
 
@@ -167,6 +170,10 @@ class ReverseUplinkService : Service() {
                     handleIncomingMessage(webSocket, text)
                 }
 
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                }
+
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     handleDisconnect(gen, "Closed ($code)")
                 }
@@ -181,6 +188,7 @@ class ReverseUplinkService : Service() {
     private fun handleDisconnect(gen: Long, reason: String) {
         if (gen != generationCounter.get()) return
         isConnected = false
+        WebRtcStreamManager.stopSharing("uplink_closed")
         connectionStateLabel = "Reconnecting ($reason)"
         if (!destroyed.get() && ConfigStore.reverseEnabled) {
             val delay = ReverseReconnectPolicy.nextDelayMs(reconnectAttempt++)
@@ -190,6 +198,7 @@ class ReverseUplinkService : Service() {
 
     private fun handleIncomingMessage(webSocket: WebSocket, text: String) {
         rpcExecutor.execute {
+            if (webSocket !== activeSocket || !isConnected || destroyed.get()) return@execute
             val json = runCatching { JSONObject(text) }.getOrNull() ?: return@execute
             val id = if (json.has("id") && !json.isNull("id")) json.get("id") else null
             val method = json.optString("method")

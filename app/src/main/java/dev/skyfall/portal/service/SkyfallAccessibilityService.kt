@@ -6,7 +6,6 @@ import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.voice.Sessions
 import dev.skyfall.portal.events.SystemStateMonitor
-import dev.skyfall.portal.installer.AutoAcceptCoordinator
 import dev.skyfall.portal.overlay.ElementOverlayManager
 
 /**
@@ -48,7 +47,6 @@ class SkyfallAccessibilityService : AccessibilityService() {
             if (cls.isNotBlank()) {
                 StateHub.currentForegroundActivity = cls
             }
-            AutoAcceptCoordinator.inspectAndAutoConfirm(rootInActiveWindow, packageName)
         }
         if (ConfigStore.overlayEnabled) {
             StateHub.refreshOverlay(this)

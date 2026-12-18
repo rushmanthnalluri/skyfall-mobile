@@ -73,6 +73,18 @@
                 android:textColor="@color/skyfall_text_primary" />
 
             <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/hud_categories"
+                android:textColor="@color/skyfall_text_secondary" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/hudCategories"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
                 android:id="@+id/txtOffsetLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -215,14 +227,14 @@
                 android:id="@+id/switchAutoAcceptScreenShare"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Auto-Accept Screen Share Prompt"
+                android:text="@string/auto_share"
                 android:textColor="@color/skyfall_text_primary" />
 
             <com.google.android.material.switchmaterial.SwitchMaterial
                 android:id="@+id/switchAutoAcceptInstall"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Auto-Accept APK Install Prompt"
+                android:text="@string/auto_install"
                 android:textColor="@color/skyfall_text_primary" />
         </LinearLayout>
 
@@ -243,26 +255,18 @@
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/switchEventNotifications"
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Stream Notification Events"
-                android:textColor="@color/skyfall_text_primary" />
+                android:layout_marginVertical="8dp"
+                android:text="@string/event_help"
+                android:textColor="@color/skyfall_text_secondary" />
 
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/switchEventApps"
+            <LinearLayout
+                android:id="@+id/eventSwitches"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Stream App Foreground Transitions"
-                android:textColor="@color/skyfall_text_primary" />
-
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/switchEventBattery"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Stream Battery &amp; Power Events"
-                android:textColor="@color/skyfall_text_primary" />
+                android:orientation="vertical" />
 
             <com.google.android.material.switchmaterial.SwitchMaterial
                 android:id="@+id/switchSmsGateway"

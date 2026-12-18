@@ -31,7 +31,8 @@ class LocalWebSocketServerTest {
         context = ApplicationProvider.getApplicationContext()
         ConfigStore.initForTesting(context.getSharedPreferences("ws_test_prefs", Context.MODE_PRIVATE))
         TriggerEngine.initForTesting(context.filesDir, context)
-        DeviceEventBus.bypassConfigFilterForTesting = true
+        ConfigStore.resetToDefaults()
+        DeviceEventBus.bypassConfigFilterForTesting = false
     }
 
     @Test
@@ -79,6 +80,22 @@ class LocalWebSocketServerTest {
             val evtFrame = JSONObject(messages.poll(3, TimeUnit.SECONDS)!!)
             assertEquals("events/device", evtFrame.getString("method"))
             assertEquals("APP_ENTERED", evtFrame.getJSONObject("params").getString("type"))
+
+            // No posted content via either wire name, but removals still arrive.
+            ConfigStore.setEventEnabled(DeviceEventType.NOTIFICATION_POSTED, false)
+            DeviceEventBus.publishSync(DeviceEvent(DeviceEventType.NOTIFICATION_POSTED))
+            DeviceEventBus.publishSync(DeviceEvent(DeviceEventType.NOTIFICATION))
+            DeviceEventBus.publishSync(DeviceEvent(DeviceEventType.NOTIFICATION_REMOVED))
+            val removal = JSONObject(messages.poll(3, TimeUnit.SECONDS)!!)
+            assertEquals("NOTIFICATION_REMOVED", removal.getJSONObject("params").getString("type"))
+
+            ConfigStore.setEventEnabled(DeviceEventType.NOTIFICATION_POSTED, true)
+            ConfigStore.setEventEnabled(DeviceEventType.NOTIFICATION_REMOVED, false)
+            DeviceEventBus.publishSync(DeviceEvent(DeviceEventType.NOTIFICATION_REMOVED))
+            DeviceEventBus.publishSync(DeviceEvent(DeviceEventType.NOTIFICATION, payload = JSONObject().put("removed",true)))
+            DeviceEventBus.publishSync(DeviceEvent(DeviceEventType.NOTIFICATION_POSTED))
+            val posted = JSONObject(messages.poll(3, TimeUnit.SECONDS)!!)
+            assertEquals("NOTIFICATION_POSTED", posted.getJSONObject("params").getString("type"))
         } finally {
             client.close()
             server.stop(500)

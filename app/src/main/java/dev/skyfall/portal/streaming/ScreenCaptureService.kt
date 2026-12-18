@@ -37,6 +37,11 @@ class ScreenCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP_SHARE) {
+            WebRtcStreamManager.stopSharing()
+            if (!grants.active()) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -57,27 +62,12 @@ class ScreenCaptureService : Service() {
             intent?.getParcelableExtra(EXTRA_RESULT_DATA)
         }
 
-        if (resultCode == Activity.RESULT_OK && data != null) {
-            synchronized(consentLock) {
-                projectionResultCode = resultCode
-                projectionResultData = data.clone() as Intent
-                val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
-                activeProjection?.stop()
-                activeProjection = mpm?.getMediaProjection(resultCode, data)
-                pendingConsentWaiters.forEach { it.countDown() }
-                pendingConsentWaiters.clear()
-            }
-        }
+        // The WebRTC library obtains MediaProjection itself. Redeeming this
+        // grant here as well would invalidate it on Android 14 and later.
+        val id = intent?.getStringExtra(EXTRA_REQUEST_ID)
+        val accepted = grants.complete(id, data?.takeIf { resultCode == Activity.RESULT_OK })
+        if (!accepted && !grants.active()) stopSelf(startId)
         return START_NOT_STICKY
-    }
-
-    override fun onDestroy() {
-        synchronized(consentLock) {
-            activeProjection?.stop()
-            activeProjection = null
-            projectionResultData = null
-        }
-        super.onDestroy()
     }
 
     private fun buildNotification(): Notification {
@@ -88,62 +78,77 @@ class ScreenCaptureService : Service() {
             Intent(this, MainActivity::class.java),
             piFlags,
         )
+        val stop = PendingIntent.getService(this, NOTIFICATION_ID,
+            Intent(this, ScreenCaptureService::class.java).setAction(STOP_SHARE), piFlags)
         return NotificationCompat.Builder(this, SkyfallApp.CHANNEL_CAPTURE)
             .setSmallIcon(R.drawable.ic_skyfall_mark)
             .setContentTitle("Skyfall Screen Bridge")
             .setContentText("Screen capture & WebRTC stream capability active")
+            .addAction(R.drawable.ic_skyfall_mark, getString(R.string.stop_sharing), stop)
             .setOngoing(true)
             .setContentIntent(openIntent)
             .build()
     }
 
     companion object {
+        private const val STOP_SHARE = "dev.skyfall.portal.STOP_SHARE"
         private const val NOTIFICATION_ID = 4102
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
 
-        private val consentLock = Any()
-        private val pendingConsentWaiters = mutableListOf<CountDownLatch>()
+        internal const val EXTRA_REQUEST_ID = "capture_request_id"
+        private val grants = ProjectionGate<Intent>()
 
-        @Volatile
-        var projectionResultCode: Int = Activity.RESULT_CANCELED
-            private set
-
-        @Volatile
-        var projectionResultData: Intent? = null
-            private set
-
-        @Volatile
-        var activeProjection: MediaProjection? = null
-            private set
-
-        fun hasProjectionConsent(): Boolean = projectionResultData != null
-
-        fun requestConsentIfNeeded(context: Context, timeoutSec: Long = 20L): Boolean {
-            if (hasProjectionConsent()) return true
-            val latch = CountDownLatch(1)
-            synchronized(consentLock) {
-                if (hasProjectionConsent()) return true
-                pendingConsentWaiters.add(latch)
-            }
-            val intent = Intent(context, ScreenCaptureConsentActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            return runCatching { latch.await(timeoutSec, TimeUnit.SECONDS) }.getOrDefault(false) &&
-                hasProjectionConsent()
-        }
-
-        fun notifyConsentCancelled() {
-            synchronized(consentLock) {
-                pendingConsentWaiters.forEach { it.countDown() }
-                pendingConsentWaiters.clear()
+        class Grant internal constructor(
+            val data: Intent,
+            private val context: Context,
+            private val request: ProjectionGate.Request<Intent>,
+        ) : AutoCloseable {
+            override fun close() {
+                finishRequest(context, request)
             }
         }
+
+        private fun finishRequest(context: Context, request: ProjectionGate.Request<Intent>) {
+            context.stopService(Intent(context, ScreenCaptureService::class.java))
+            grants.release(request)
+        }
+
+        fun requestGrant(context: Context): Grant? {
+            check(Looper.myLooper() != Looper.getMainLooper()) { "Capture must run on a worker thread" }
+            val app = context.applicationContext
+            val request = grants.begin()
+            var received = false
+            try {
+                app.startActivity(Intent(app, ScreenCaptureConsentActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(EXTRA_REQUEST_ID, request.id)
+                })
+                val data = grants.await(request, 30) ?: return null
+                received = true
+                return Grant(data, app, request)
+            } finally {
+                if (!received) finishRequest(app, request)
+            }
+        }
+
+        fun notifyConsentCancelled(id: String?) { grants.complete(id, null) }
 
         fun captureSingleFramePng(context: Context): ByteArray {
-            val proj = activeProjection
-                ?: throw IllegalStateException("MediaProjection session is not active")
+            val grant = requestGrant(context) ?: error("Screen capture permission was not granted")
+            grant.use {
+                val manager = context.getSystemService(MediaProjectionManager::class.java)
+                val projection = manager.getMediaProjection(Activity.RESULT_OK, grant.data)
+                    ?: error("MediaProjection unavailable")
+                try {
+                    return captureFrame(context, projection)
+                } finally {
+                    projection.stop()
+                }
+            }
+        }
+
+        private fun captureFrame(context: Context, proj: MediaProjection): ByteArray {
             val (w, h, d) = StateHub.readDisplayMetrics(context)
             val densityDpi = (d * 160f).toInt().coerceAtLeast(160)
             val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
@@ -166,7 +171,7 @@ class ScreenCaptureService : Service() {
                     )
                     fullBmp.copyPixelsFromBuffer(plane.buffer)
                     val cropped = Bitmap.createBitmap(fullBmp, 0, 0, w, h)
-                    fullBmp.recycle()
+                    if (cropped !== fullBmp) fullBmp.recycle()
                     val out = ByteArrayOutputStream()
                     cropped.compress(Bitmap.CompressFormat.PNG, 100, out)
                     cropped.recycle()
@@ -179,6 +184,10 @@ class ScreenCaptureService : Service() {
                 }
             }, handler)
 
+            val callback = object : MediaProjection.Callback() {
+                override fun onStop() { latch.countDown() }
+            }
+            proj.registerCallback(callback, handler)
             try {
                 vd = proj.createVirtualDisplay(
                     "SkyfallSingleShot",
@@ -192,6 +201,7 @@ class ScreenCaptureService : Service() {
                 )
                 latch.await(5, TimeUnit.SECONDS)
             } finally {
+                proj.unregisterCallback(callback)
                 vd?.release()
                 reader.close()
             }
@@ -206,6 +216,7 @@ class ScreenCaptureConsentActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         @Suppress("DEPRECATION")
         startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE)
@@ -214,9 +225,11 @@ class ScreenCaptureConsentActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        val id = intent.getStringExtra(ScreenCaptureService.EXTRA_REQUEST_ID)
         if (requestCode == REQ_CAPTURE) {
             if (resultCode == RESULT_OK && data != null) {
                 val svcIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_REQUEST_ID, id)
                     putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
                     putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
                 }
@@ -226,7 +239,7 @@ class ScreenCaptureConsentActivity : Activity() {
                     startService(svcIntent)
                 }
             } else {
-                ScreenCaptureService.notifyConsentCancelled()
+                ScreenCaptureService.notifyConsentCancelled(id)
             }
         }
         finish()

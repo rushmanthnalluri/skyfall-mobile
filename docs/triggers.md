@@ -2,6 +2,18 @@
 
 Skyfall evaluates local automation rules against live device events and scheduled alarms. All `triggers/*` methods are headless-safe and exposed over WebSocket JSON-RPC, Reverse Uplink, HTTP POST, and ADB ContentProvider.
 
+## Event privacy
+
+Grant **Notification access** to Skyfall to receive posts, updates and removals. Notification text can contain private messages. Only connect trusted clients.
+
+Open **Settings → Event Stream & Safety Gates** and apply your choices. Each of the 15 event types has a separate switch. These choices affect local WebSocket clients, the reverse connection and local event triggers. They do not change which notifications appear on the phone.
+
+- **Notifications posted or updated** controls `NOTIFICATION_POSTED`, including the package, title and text.
+- **Notifications removed** controls `NOTIFICATION_REMOVED`, including the package, ID and notification key.
+- **Legacy notification copies** emits `NOTIFICATION` only for enabled notification events. Turn it off for clients that already handle both event types to avoid duplicates.
+
+Local WebSocket clients receive raw events by default. Select `eventFormat=rpc` for the same `events/device` envelope used by the reverse connection.
+
 ## Supported Event Types
 
 - Notifications: `NOTIFICATION`, `NOTIFICATION_POSTED`, `NOTIFICATION_REMOVED`

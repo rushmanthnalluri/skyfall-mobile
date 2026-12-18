@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import dev.skyfall.portal.config.ConfigStore
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -23,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 object ApkInstallManager {
 
     private val httpClient = OkHttpClient.Builder()
+        .followSslRedirects(false)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
@@ -36,7 +39,7 @@ object ApkInstallManager {
     )
 
     fun installFromUrls(context: Context, urls: List<String>): JSONObject {
-        if (urls.isEmpty()) throw IllegalArgumentException("At least one APK URL is required")
+        val downloads = validateDownloads(urls)
         if (!context.packageManager.canRequestPackageInstalls()) {
             throw IllegalStateException("Install unknown apps permission is not granted to Skyfall")
         }
@@ -45,7 +48,7 @@ object ApkInstallManager {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             params.setRequireUserAction(
-                if (ConfigStore.autoAcceptInstall) {
+                if (mayRequestAutoAccept(downloads, ConfigStore.autoAcceptInstall)) {
                     PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
                 } else {
                     PackageInstaller.SessionParams.USER_ACTION_REQUIRED
@@ -58,15 +61,16 @@ object ApkInstallManager {
         val holder = ResultHolder()
         pendingLatches[sessionId] = latch to holder
 
+        var committed = false
         try {
             installer.openSession(sessionId).use { session ->
-                urls.forEachIndexed { idx, url ->
+                downloads.forEachIndexed { idx, url ->
                     val req = Request.Builder().url(url).get().build()
                     httpClient.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) {
                             throw IllegalStateException("Failed downloading APK[$idx]: HTTP ${resp.code}")
                         }
-                        val body = resp.body ?: throw IllegalStateException("Empty APK body for $url")
+                        val body = resp.body ?: throw IllegalStateException("Empty APK body at index $idx")
                         val splitName = "split_$idx.apk"
                         val contentLen = body.contentLength()
                         session.openWrite(splitName, 0, contentLen).use { out ->
@@ -88,15 +92,16 @@ object ApkInstallManager {
                     flags,
                 )
                 session.commit(pi.intentSender)
+                committed = true
             }
 
-            latch.await(90, TimeUnit.SECONDS)
+            check(latch.await(90, TimeUnit.SECONDS)) { "Timed out awaiting Android install result for session $sessionId" }
             if (holder.status == PackageInstaller.STATUS_SUCCESS) {
                 return JSONObject().apply {
                     put("installed", true)
+                    put("urls", JSONArray(urls))
                     put("sessionId", sessionId)
                     put("apkCount", urls.size)
-                    put("urls", JSONArray(urls))
                 }
             }
             if (holder.status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -110,6 +115,21 @@ object ApkInstallManager {
             throw IllegalStateException("APK install failed (status=${holder.status}): ${holder.message}")
         } finally {
             pendingLatches.remove(sessionId)
+            if (!committed) runCatching { installer.abandonSession(sessionId) }
+        }
+    }
+
+    internal fun mayRequestAutoAccept(downloads: List<HttpUrl>, enabled: Boolean) =
+        enabled && downloads.isNotEmpty() && downloads.all { it.isHttps }
+
+    internal fun validateDownloads(urls: List<String>): List<HttpUrl> {
+        require(urls.isNotEmpty()) { "At least one APK URL is required" }
+        return urls.mapIndexed { index, raw ->
+            val url = runCatching { raw.toHttpUrl() }.getOrNull()
+            require(url != null && url.username.isEmpty() && url.password.isEmpty()) {
+                "Invalid APK URL at index $index"
+            }
+            url
         }
     }
 

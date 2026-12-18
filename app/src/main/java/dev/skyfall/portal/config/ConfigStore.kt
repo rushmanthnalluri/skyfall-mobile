@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.events.DeviceEventType
+import dev.skyfall.portal.model.NodeCategory
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -118,6 +119,14 @@ object ConfigStore {
             val id = UUID.randomUUID().toString()
             prefs.edit().putString(KEY_DEVICE_ID, id).apply()
             return id
+        }
+
+    var hiddenHudRoles: Set<NodeCategory>
+        get() = prefs.getStringSet("hidden_hud_roles", emptySet()).orEmpty()
+            .mapNotNull { name -> NodeCategory.entries.find { it.name == name } }.toSet()
+        set(value) {
+            prefs.edit().putStringSet("hidden_hud_roles", value.map { it.name }.toSet()).apply()
+            notifyListeners()
         }
 
     var overlayEnabled: Boolean
@@ -295,7 +304,13 @@ object ConfigStore {
     }
 
     fun setEventEnabled(eventType: DeviceEventType, enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_EVENT_TOGGLE_PREFIX + eventType.name, enabled).apply()
+        setEventPreferences(mapOf(eventType to enabled))
+    }
+
+    fun setEventPreferences(values: Map<DeviceEventType, Boolean>) {
+        val edit = prefs.edit()
+        values.forEach { (event, enabled) -> edit.putBoolean(KEY_EVENT_TOGGLE_PREFIX + event.name, enabled) }
+        edit.apply()
         notifyListeners()
     }
 

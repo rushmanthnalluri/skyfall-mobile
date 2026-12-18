@@ -44,12 +44,6 @@ object ScreenshotProvider {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && a11y != null) {
             return captureViaAccessibility(a11y)
         }
-        if (!ScreenCaptureService.hasProjectionConsent()) {
-            val granted = ScreenCaptureService.requestConsentIfNeeded(context)
-            if (!granted) {
-                throw IllegalStateException("Screenshot requires Accessibility Service (API 30+) or MediaProjection permission")
-            }
-        }
         return ScreenCaptureService.captureSingleFramePng(context)
     }
 

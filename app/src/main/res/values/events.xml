@@ -1,0 +1,32 @@
+<resources>
+    <string name="event_help">Choose events for connected clients and local triggers. Notification access can share titles and message text. Legacy clients receive copies of enabled notification events only.</string>
+    <string name="auto_share">Auto-accept viewers during approved screen sharing</string>
+    <string name="auto_install">Auto-accept eligible APK installs when Android permits</string>
+    <string name="event_notification_posted">Notifications posted or updated</string>
+    <string name="event_notification_removed">Notifications removed</string>
+    <string name="event_notification">Legacy notification copies</string>
+    <string name="event_app_entered">App entered</string>
+    <string name="event_app_exited">App exited</string>
+    <string name="event_battery_level_changed">Battery level changed</string>
+    <string name="event_battery_low">Battery low</string>
+    <string name="event_battery_okay">Battery recovered</string>
+    <string name="event_power_connected">Power connected</string>
+    <string name="event_power_disconnected">Power disconnected</string>
+    <string name="event_user_present">Device unlocked</string>
+    <string name="event_network_connected">Network connected</string>
+    <string name="event_network_type_changed">Network type changed</string>
+    <string name="event_sms_received">SMS received</string>
+    <string name="event_sms_send_state_changed">SMS send status changed</string>
+    <string name="hud_categories">Highlight by primary role</string>
+    <string name="hud_clickable">Clickable</string>
+    <string name="hud_checkable">Checkable</string>
+    <string name="hud_editable">Editable</string>
+    <string name="hud_scrollable">Scrollable</string>
+    <string name="hud_focusable">Focusable</string>
+    <string name="prepare_sharing">Prepare screen sharing</string>
+    <string name="stop_sharing">Stop sharing</string>
+    <string name="share_ready">Sharing approved. The first viewer must connect within 60 seconds.</string>
+    <string name="share_failed">Sharing could not start. Check Android consent and your uplink.</string>
+    <string name="share_connect">Connect to a trusted reverse uplink first.</string>
+    <string name="share_opt_in">Enable auto-accept for viewers in Settings before preparing a share.</string>
+</resources>

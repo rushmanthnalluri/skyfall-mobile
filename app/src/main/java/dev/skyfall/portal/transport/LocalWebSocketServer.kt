@@ -62,7 +62,7 @@ class LocalWebSocketServer(
             ""
         }
         val token = tokenFromQuery.ifBlank { tokenFromHeader }
-        if (token != ConfigStore.authToken) {
+        if (token.isBlank() || token != ConfigStore.authToken) {
             conn.close(1008, "Unauthorized")
             return
         }
@@ -75,6 +75,7 @@ class LocalWebSocketServer(
     }
 
     override fun onMessage(conn: WebSocket, message: String) {
+        if (!clientRpcFormat.containsKey(conn)) return
         val trimmed = message.trim()
         if (trimmed.isEmpty()) return
 

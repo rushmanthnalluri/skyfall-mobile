@@ -45,6 +45,19 @@
       font-size: 13px;
     }
     button { cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: .5; cursor: default; }
+    #viewer {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0;
+      border-radius: 14px;
+      width: min(92vw, 740px);
+    }
+    #viewer::backdrop { background: rgba(4,7,13,.86); }
+    #liveStatus { color: var(--emerald); overflow-wrap: anywhere; }
+    #liveVideo { display: block; background: #04070d; width: 100%; height: 76vh; object-fit: contain; }
+    #eventsFeed { overflow-wrap: anywhere; }
     button.primary { background: #0284c7; border-color: #0ea5e9; }
     main {
       flex: 1;
@@ -121,9 +134,17 @@
     <select id="deviceSelect"><option value="">No device connected</option></select>
     <button onclick="connectAdb()">Attach ADB Device</button>
     <button class="primary" onclick="refreshSnapshot()">Refresh Screen &amp; Tree</button>
+    <button id="liveButton" disabled title="Requires a reverse uplink">Live screen</button>
     <span id="statusText" class="mono" style="margin-left:auto;color:var(--muted);">Ready</span>
   </header>
 
+  <dialog id="viewer" aria-label="Live phone screen">
+    <div class="card-head">
+      <span id="liveStatus" aria-live="polite"></span>
+      <button onclick="stopLive()">Stop viewing</button>
+    </div>
+    <video id="liveVideo" autoplay playsinline muted></video>
+  </dialog>
   <main>
     <!-- Left: Interactive Device Screen -->
     <section class="card">
@@ -200,24 +221,143 @@
       return out.result;
     }
 
+    const viewer = document.getElementById("viewer");
+    const video = document.getElementById("liveVideo");
+    const liveStatus = document.getElementById("liveStatus");
+    const liveButton = document.getElementById("liveButton");
+    let live = null;
+
+    function stopLive(message = "Screen sharing stopped", notify = true) {
+      const session = live;
+      if (!session) return;
+      live = null;
+      clearTimeout(session.timer);
+      session.pc.close();
+      video.srcObject = null;
+      viewer.close();
+      document.getElementById("statusText").textContent = message;
+      if (notify) {
+        fetch("/api/rpc", {
+          method: "POST", keepalive: true, headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({deviceId: session.deviceId, method: "stream/stop",
+                                params: {sessionId: session.sessionId}}),
+        }).catch(() => {});
+      }
+    }
+
+    async function negotiate(session) {
+      const {deviceId, sessionId, pc} = session;
+      const {signals} = await api("/api/signals?" + new URLSearchParams({deviceId, sessionId}));
+      if (live !== session) return;
+      const ended = signals.find(s => s.type === "stream/stopped" || s.type === "stream/error");
+      if (ended) {
+        stopLive(ended.payload.message || ended.payload.reason || "Stream ended", ended.type === "stream/error");
+        return;
+      }
+      const offer = signals.find(s => s.type === "webrtc/offer");
+      if (offer && !pc.remoteDescription) {
+        await pc.setRemoteDescription({type: "offer", sdp: offer.payload.sdp});
+        await pc.setLocalDescription(await pc.createAnswer());
+        if (live !== session) return;
+        await session.send("webrtc/answer", {sdp: pc.localDescription.sdp});
+        session.answered = true;
+        for (const candidate of session.pending) await session.send("webrtc/ice", candidate);
+        session.pending.length = 0;
+      }
+      if (pc.remoteDescription) {
+        for (const {type, payload} of signals) {
+          if (type !== "webrtc/ice" || session.seen.has(payload.candidate)) continue;
+          await pc.addIceCandidate(payload);
+          session.seen.add(payload.candidate);
+        }
+      }
+      if (live === session) {
+        session.timer = setTimeout(() => negotiate(session).catch(session.fail),
+          pc.connectionState === "connected" ? 1500 : 350);
+      }
+    }
+
+    async function startLive() {
+      if (live || !selectedDevice()) return;
+      const deviceId = selectedDevice();
+      const sessionId = crypto.randomUUID();
+      const pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+      const session = live = {
+        deviceId, sessionId, pc, seen: new Set(), pending: [], answered: false,
+        fail(error) { if (live === session) stopLive(error.message || "Stream failed"); },
+        async send(method, params = {}) {
+          if (live !== session) return;
+          const res = await api("/api/rpc", {deviceId, method, params: {...params, sessionId}});
+          if (res.status !== "success") throw new Error(res.error);
+        },
+      };
+      liveStatus.textContent = "Waiting for approval on the phone…";
+      viewer.showModal();
+      pc.onicecandidate = ({candidate}) => {
+        if (!candidate || live !== session) return;
+        if (!session.answered) session.pending.push(candidate.toJSON());
+        else session.send("webrtc/ice", candidate.toJSON()).catch(session.fail);
+      };
+      pc.ontrack = ({track}) => {
+        if (track.kind === "video" && live === session) video.srcObject = new MediaStream([track]);
+      };
+      pc.onconnectionstatechange = () => {
+        if (live !== session) return;
+        if (pc.connectionState === "failed") stopLive("WebRTC connection failed");
+        else if (pc.connectionState === "connected") liveStatus.textContent = "Live · " + deviceId;
+        else if (pc.connectionState === "disconnected") liveStatus.textContent = "Reconnecting…";
+      };
+      try {
+        await session.send("stream/start");
+        if (live !== session) return;
+        liveStatus.textContent = "Connecting video…";
+        await negotiate(session);
+      } catch (error) {
+        session.fail(error);
+      }
+    }
+
+    liveButton.onclick = () => startLive().catch(e => {
+      document.getElementById("statusText").textContent = e.message;
+    });
+    viewer.oncancel = () => stopLive();
+    window.addEventListener("pagehide", () => stopLive());
+
+    function updateViewerButton() {
+      const option = document.getElementById("deviceSelect").selectedOptions[0];
+      liveButton.disabled = !window.RTCPeerConnection || option?.dataset.transport !== "reverse_ws";
+    }
+    document.getElementById("deviceSelect").addEventListener("change", updateViewerButton);
+
     async function pollDevicesAndEvents() {
       try {
         const devs = await api("/api/devices");
         const sel = document.getElementById("deviceSelect");
         const prev = sel.value;
-        sel.innerHTML = devs.devices.length
-          ? devs.devices.map(d => `<option value="${d.id}">${d.name} [${d.transport}]</option>`).join("")
-          : '<option value="">No device connected</option>';
+        const options = devs.devices.map(d => {
+          const option = new Option(d.name + " [" + d.transport + "]", d.id);
+          option.dataset.transport = d.transport;
+          return option;
+        });
+        sel.replaceChildren(...(options.length ? options : [new Option("No device connected", "")]));
         if (prev && devs.devices.some(d => d.id === prev)) sel.value = prev;
+        updateViewerButton();
+        if (live && !devs.devices.some(d => d.id === live.deviceId)) stopLive("Uplink closed", false);
 
         const ev = await api("/api/events");
-        document.getElementById("eventsFeed").innerHTML = ev.events.slice(0, 40).map(e =>
-          `<div style="padding:4px 0;border-bottom:1px solid #182338;">
-             <span class="pill">${e.type}</span>
-             <span style="color:#94a3b8">${JSON.stringify(e.payload || {})}</span>
-           </div>`
-        ).join("");
-      } catch (e) {}
+        const rows = ev.events.slice(0, 40).map(e => {
+          const row = document.createElement("div");
+          row.style.padding = "5px 0";
+          const label = document.createElement("span");
+          label.className = "pill";
+          label.textContent = e.type;
+          row.append(label, JSON.stringify(e.payload || {}));
+          return row;
+        });
+        document.getElementById("eventsFeed").replaceChildren(...rows);
+      } catch (e) {
+        document.getElementById("statusText").textContent = "Studio disconnected";
+      }
     }
 
     async function connectAdb() {
@@ -250,20 +390,31 @@
       const svg = document.getElementById("overlaySvg");
       svg.setAttribute("viewBox", `0 0 ${screenSize.width} ${screenSize.height}`);
       const colors = { clickable: "#38bdf8", editable: "#fbbf24", scrollable: "#a78bfa", checkable: "#34d399", focusable: "#60a5fa" };
-      svg.innerHTML = elements.map(el => {
+      svg.replaceChildren();
+      const rows = [];
+      for (const el of elements) {
         const [l, t, r, b] = el.bounds;
-        const c = colors[el.category] || "#38bdf8";
-        return `<rect x="${l}" y="${t}" width="${r-l}" height="${b-t}" rx="12" fill="none" stroke="${c}" stroke-width="4" />`;
-      }).join("");
-
-      document.getElementById("nodeCount").textContent = `${elements.length} interactive`;
-      document.getElementById("nodesList").innerHTML = elements.map(el => {
-        const label = el.text || el.contentDescription || el.resourceId || el.className;
-        return `<div class="node-row" onclick="tapIndex(${el.index})">
-          <div><span class="pill">[${el.index}] ${el.category}</span><strong>${label}</strong></div>
-          <div class="mono" style="color:var(--muted);margin-top:3px;">${el.className} • center (${el.center[0]}, ${el.center[1]})</div>
-        </div>`;
-      }).join("");
+        const box = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        const attrs = {x:l, y:t, width:r-l, height:b-t, rx:12, fill:"none",
+                       stroke: colors[el.category] || "#38bdf8", "stroke-width":4};
+        for (const [name, value] of Object.entries(attrs)) box.setAttribute(name, value);
+        svg.append(box);
+        const row = document.createElement("button");
+        row.className = "node-row";
+        row.style.cssText = "display:block;width:100%;text-align:left;overflow-wrap:anywhere";
+        row.onclick = () => tapIndex(el.index);
+        const badge = document.createElement("span");
+        badge.className = "pill";
+        badge.textContent = "[" + el.index + "] " + el.category;
+        const detail = document.createElement("div");
+        detail.className = "mono";
+        detail.style.cssText = "color:var(--muted);margin-top:3px";
+        detail.textContent = el.className + " • center (" + el.center.join(", ") + ")";
+        row.append(badge, el.text || el.contentDescription || el.resourceId || el.className, detail);
+        rows.push(row);
+      }
+      document.getElementById("nodeCount").textContent = elements.length + " interactive";
+      document.getElementById("nodesList").replaceChildren(...rows);
     }
 
     async function tapIndex(idx) {

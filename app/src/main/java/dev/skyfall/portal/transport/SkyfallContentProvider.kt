@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
+import android.os.Process
 import android.util.Base64
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.JsonPayloadBuilder
@@ -23,6 +25,14 @@ import java.nio.charset.StandardCharsets
  */
 class SkyfallContentProvider : ContentProvider() {
 
+    // Export is necessary for adb shell, but other apps must not read the portal token.
+    private fun enforceLocalCaller() {
+        val uid = Binder.getCallingUid()
+        if (uid != Process.myUid() && uid != Process.SHELL_UID && uid != 0) {
+            throw SecurityException("Only Skyfall and the device shell can use this provider")
+        }
+    }
+
     override fun onCreate(): Boolean {
         val ctx = context ?: return false
         ConfigStore.init(ctx)
@@ -37,6 +47,7 @@ class SkyfallContentProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor {
+        enforceLocalCaller()
         val ctx = context ?: return jsonErrorCursor("Context unavailable")
         val path = uri.path?.trimStart('/').orEmpty()
 
@@ -113,6 +124,7 @@ class SkyfallContentProvider : ContentProvider() {
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
+        enforceLocalCaller()
         val ctx = context ?: return null
         val path = uri.path?.trimStart('/').orEmpty()
         val vals = values ?: ContentValues()

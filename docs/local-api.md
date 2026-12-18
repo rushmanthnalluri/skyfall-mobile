@@ -14,6 +14,12 @@ All HTTP and WebSocket endpoints (except `GET /ping`) require the Skyfall Bearer
 adb shell content query --uri content://dev.skyfall.portal/auth_token
 ```
 
+ContentProvider queries and inserts are restricted to Skyfall, the Android shell and root. Other installed apps cannot use the provider to read the token or perform actions.
+
+## Overlay controls
+
+The HUD passes taps through to the app underneath. Each numbered element uses its primary role, in order of precedence from editable to checkable, scrollable, clickable (including long-clickable) and focusable. Hiding a role only changes the drawing. Visible numbers can skip values, so the same number still addresses the same element in the current accessibility snapshot. Numbers can change when the screen changes.
+
 ## HTTP Endpoints
 
 Send `Authorization: Bearer <TOKEN>` on authenticated requests.
@@ -41,3 +47,13 @@ Limits: `1 MiB` default request body limit (`24 MiB` for `/files/upload`); retur
 ```
 
 Binary response frames (e.g. `files/download`) prepend the 36-byte UTF-8 request ID followed by raw file bytes.
+
+## APK installation
+
+The `install` method accepts a `params.urls` array over authenticated local WebSocket or the configured reverse uplink. Use one URL for a standalone APK, or include the base APK and all required splits for the device in the same array. The files are written to one Android PackageInstaller session. Android validates that they belong together.
+
+Grant Skyfall **Install unknown apps** on the phone first. Supply HTTP or HTTPS URLs without embedded credentials. Prefer HTTPS because cleartext downloads can be modified in transit. Skyfall rejects redirects between protocols.
+
+**Auto-accept eligible APK installs** requests automatic handling on Android 12 or later only if every URL uses HTTPS. Android decides eligibility, typically for updates managed by the same installer. New apps and other ineligible requests still require the Android confirmation screen. Skyfall never taps that prompt.
+
+A result with `installed: true` indicates success. A result with `pendingUserAction: true` and `installed: false` means confirmation is still required. Check the package list after confirmation. A timeout means the outcome is unknown.

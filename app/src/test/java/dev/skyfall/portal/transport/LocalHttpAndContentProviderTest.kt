@@ -3,6 +3,7 @@ package dev.skyfall.portal.transport
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.triggers.TriggerEngine
@@ -15,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowBinder
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
@@ -32,6 +34,25 @@ class LocalHttpAndContentProviderTest {
         ConfigStore.resetToDefaults()
         TriggerEngine.initForTesting(context.filesDir, context)
         provider = Robolectric.setupContentProvider(SkyfallContentProvider::class.java, "dev.skyfall.portal")
+    }
+
+    @Test
+    fun `provider rejects unrelated apps but accepts adb shell`() {
+        val uri = Uri.parse("content://dev.skyfall.portal/auth_token")
+        try {
+            ShadowBinder.setCallingUid(Process.myUid() + 1)
+            val query = runCatching { provider.query(uri, null, null, null, null) }
+            assertTrue(query.exceptionOrNull() is SecurityException)
+            val insert = runCatching { provider.insert(uri, ContentValues()) }
+            assertTrue(insert.exceptionOrNull() is SecurityException)
+            ShadowBinder.setCallingUid(Process.SHELL_UID)
+            provider.query(uri, null, null, null, null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(ConfigStore.authToken, JSONObject(it.getString(0)).getString("result"))
+            }
+        } finally {
+            ShadowBinder.setCallingUid(Process.myUid())
+        }
     }
 
     @Test

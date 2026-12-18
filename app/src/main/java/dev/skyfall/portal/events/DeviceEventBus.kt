@@ -32,19 +32,16 @@ object DeviceEventBus {
     }
 
     fun publish(event: DeviceEvent) {
-        if (!bypassConfigFilterForTesting && !isEventAllowed(event.type)) {
+        if (!bypassConfigFilterForTesting && !isEventAllowed(event)) {
             return
         }
-        dispatchExecutor.execute {
-            for (listener in listeners) {
-                runCatching { listener.onEvent(event) }
-            }
-        }
+        // Recheck the preference on delivery in case it changed while queued.
+        dispatchExecutor.execute { publishSync(event) }
     }
 
     /** Synchronous variant primarily for deterministic tests. */
     fun publishSync(event: DeviceEvent) {
-        if (!bypassConfigFilterForTesting && !isEventAllowed(event.type)) {
+        if (!bypassConfigFilterForTesting && !isEventAllowed(event)) {
             return
         }
         for (listener in listeners) {
@@ -52,7 +49,14 @@ object DeviceEventBus {
         }
     }
 
-    private fun isEventAllowed(type: DeviceEventType): Boolean {
-        return runCatching { ConfigStore.isEventEnabled(type) }.getOrDefault(true)
-    }
+    private fun isEventAllowed(event: DeviceEvent): Boolean = runCatching {
+        // A disabled lifecycle event must not reach clients via the legacy alias.
+        val source = when {
+            event.type != DeviceEventType.NOTIFICATION -> event.type
+            event.payload.optBoolean("removed") -> DeviceEventType.NOTIFICATION_REMOVED
+            else -> DeviceEventType.NOTIFICATION_POSTED
+        }
+        ConfigStore.isEventEnabled(source) &&
+            (source == event.type || ConfigStore.isEventEnabled(event.type))
+    }.getOrDefault(false)
 }
