@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Deque, Dict, Optional
 from urllib.parse import urlparse
 
+from .planner import relay
 from ..skyfall_sdk import SkyfallAdbBridge, SkyfallClient
 from ..skyfall_sdk.ws_proto import AsyncWsConnection, compute_accept_key, read_http_headers
 
@@ -233,6 +234,8 @@ def make_http_handler(hub: ReverseHubState):
             self._send_json(404, {"error": "Not found"})
 
         def do_POST(self) -> None:
+            if self.path == "/v1/chat/completions":
+                return relay(self)
             parsed = urlparse(self.path)
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}

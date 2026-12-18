@@ -107,6 +107,7 @@ class NodeTreeExtractor(
                 visibleToUser = visible,
                 category = resolveCategory(node),
                 children = children,
+                password = node.password,
             )
 
             if (assignedIndex != null) {

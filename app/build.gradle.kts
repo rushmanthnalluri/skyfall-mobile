@@ -78,9 +78,13 @@ dependencies {
     implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation(libs.json)
     testImplementation(libs.mockk)
-    testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric) {
+        // These JVM tests use Android shadows only, without the native graphics runtime.
+        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
     testImplementation(libs.androidx.test.core)
 
     androidTestImplementation(libs.androidx.junit)

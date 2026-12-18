@@ -11,6 +11,7 @@ import dev.skyfall.portal.model.UiBounds
  */
 interface NodeAdapter {
     val identityToken: Any
+    val password: Boolean get() = false
     val className: String
     val packageName: String
     val resourceId: String
@@ -38,10 +39,11 @@ class AccessibilityNodeAdapter(
 ) : NodeAdapter {
 
     override val identityToken: Any get() = node
+    override val password: Boolean get() = node.isPassword
     override val className: String get() = node.className?.toString().orEmpty()
     override val packageName: String get() = node.packageName?.toString().orEmpty()
     override val resourceId: String get() = node.viewIdResourceName.orEmpty()
-    override val text: String get() = node.text?.toString().orEmpty()
+    override val text: String get() = if (password) "" else node.text?.toString().orEmpty()
     override val contentDescription: String get() = node.contentDescription?.toString().orEmpty()
     override val hintText: String
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

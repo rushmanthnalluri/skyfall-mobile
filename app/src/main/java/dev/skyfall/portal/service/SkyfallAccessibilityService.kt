@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
+import dev.skyfall.portal.voice.Sessions
 import dev.skyfall.portal.events.SystemStateMonitor
 import dev.skyfall.portal.installer.AutoAcceptCoordinator
 import dev.skyfall.portal.overlay.ElementOverlayManager
@@ -54,9 +55,10 @@ class SkyfallAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() = Sessions.stop()
 
     override fun onDestroy() {
+        Sessions.stop()
         stateMonitor?.stop()
         stateMonitor = null
         overlay?.detach()

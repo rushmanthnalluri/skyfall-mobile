@@ -31,6 +31,7 @@ import dev.skyfall.portal.databinding.ActivityMainBinding
 import dev.skyfall.portal.events.SkyfallNotificationListener
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.transport.ReverseUplinkService
+import dev.skyfall.portal.voice.*
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
@@ -55,6 +56,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        binding.btnVoice.text = if (Sessions.running()) "Stop session" else "Start voice"
         ConfigStore.addChangeListener(configListener)
         refreshUi()
     }
@@ -65,6 +67,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupInteractions() {
+        binding.btnVoice.setOnClickListener { startActivity(Intent(this,VoiceStartActivity::class.java)) }
+        binding.btnTasks.setOnClickListener { startActivity(Intent(this,VoiceActivity::class.java)) }
         binding.btnOpenSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }

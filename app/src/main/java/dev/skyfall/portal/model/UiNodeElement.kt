@@ -74,6 +74,7 @@ data class UiNodeElement(
     val visibleToUser: Boolean,
     val category: NodeCategory,
     val children: List<UiNodeElement> = emptyList(),
+    val password: Boolean = false,
 ) {
     val isInteractive: Boolean
         get() = clickable || longClickable || checkable || editable || scrollable || focusable

@@ -1,0 +1,25 @@
+<resources>
+    <string name="voice_skyfall_assistant">SKYFALL   /   ASSISTANT</string>
+    <string name="voice_title">Voice &amp; tasks</string>
+    <string name="voice_audio_disclosure">Voice uses Android speech services, which may send audio to their provider. Say “help” for examples, “cancel” to end a task, or “stop” to close. Mute turns off listening until you tap Resume.</string>
+    <string name="voice_enable_accessibility">Enable accessibility</string>
+    <string name="voice_start_voice">Start voice</string>
+    <string name="voice_default_assistant_settings">Default assistant settings</string>
+    <string name="voice_run_task">Run task</string>
+    <string name="voice_task_hint">Open Maps and find a nearby café</string>
+    <string name="voice_ai_provider">AI provider</string>
+    <string name="voice_model_id">Model ID</string>
+    <string name="voice_full_chat_completions_url">Full chat completions URL</string>
+    <string name="voice_api_key">API key</string>
+    <string name="voice_step_limit">Step limit (1–25)</string>
+    <string name="voice_vision_option">Include full screenshots with every AI step</string>
+    <string name="voice_provider_disclosure">AI tasks send your request, visible labels, screen text and action history to the selected provider. Images can reveal notifications and private data. Check every proposed tap and edit. Only use trusted endpoints and screens.</string>
+    <string name="voice_save_settings">Save settings</string>
+    <string name="voice_task_history">Task history</string>
+    <string name="voice_clear_history">Clear history</string>
+    <string name="voice_heading">Voice assistant</string>
+    <string name="voice_examples">Say “open Maps”, “read screen” or “tap five”. Start a longer request with “task”.</string>
+    <string name="voice_type">Type</string>
+    <string name="voice_send">Send</string>
+    <string name="voice_tile">Skyfall Voice</string>
+</resources>

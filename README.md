@@ -4,6 +4,12 @@
 
 Skyfall is an original Kotlin Android automation portal paired with a zero-dependency Python SDK, CLI, and live **Skyfall Studio** web control deck. It exposes local, ADB, and outbound reverse-WebSocket interfaces for inspecting live UI hierarchies, rendering color-coded interactive bounding-box overlays, injecting touch gestures and UTF-8 keyboard input, streaming screens over WebRTC, inspecting deep links, and running event-driven automation triggers.
 
+## Voice control and on-device task runner
+
+Open **Run task** to enable the accessibility bridge and configure voice. Local commands such as “open Clock”, “show numbers”, “tap five” and “read screen” need no AI key. Use the voice grid for controls without accessible labels. Say “stop” to close the session when listening.
+
+For longer tasks, connect Gemini, OpenAI, an OpenAI-compatible endpoint or the optional Studio relay. The phone plans one step at a time with the selected provider and asks for confirmation before AI taps and text changes. See the [voice setup, command reference and privacy guide](docs/voice.md) before enabling screenshots or sharing screen data.
+
 ---
 
 ## Architecture
