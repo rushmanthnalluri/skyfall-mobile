@@ -1,0 +1,11 @@
+<resources>
+    <string name="review">Review</string>
+    <string name="app_name">Skyfall</string>
+    <string name="purpose">Inspect a screen for small controls and missing labels when you tap Capture. Skyfall reads the active accessibility tree, including text to check label presence. It stores control geometry, roles, label status and app identifiers locally, without screen text or images. No remote access or automated actions.</string>
+    <style name="Skyfall" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101116</item>
+        <item name="android:statusBarColor">#101116</item>
+        <item name="android:navigationBarColor">#101116</item>
+        <item name="android:colorAccent">#B29AFF</item>
+    </style>
+</resources>

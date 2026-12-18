@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Skyfall · Screen inspector</title>
+<style>{{style.css}}</style>
+</head>
+<body>
+<header><div class="bar wrap">
+  <div class="brand"><svg width="34" height="34" viewBox="6 7 37 38" aria-hidden="true"><path fill="#9981ff" d="M8 32L27 24 41 9 33 29 32 43 25 33Z"/><path fill="#e2dcff" d="M8 32L26 22 41 9 25 33Z"/></svg>Skyfall</div>
+  <nav><button id="home" class="on"><i data-icon="frame"></i>Inspector</button><button id="history"><i data-icon="stack"></i>Captures</button><button id="guide"><i data-icon="book"></i>Guide</button></nav>
+  <div class="spacer"></div><span id="status"></span><button id="export" class="outline"><i data-icon="download"></i><span>Export</span></button>
+</div></header>
+<main class="wrap">
+  <section class="heading">
+    <div class="appIcon"><i data-icon="music"></i></div>
+    <div class="title"><h1></h1><div id="meta"></div></div>
+    <div class="actions"><button id="compare" class="outline"><i data-icon="compare"></i>Compare</button>
+      <button id="capture" class="primary"><i data-icon="plus"></i>New capture</button></div>
+  </section>
+  <div class="workspace">
+    <section class="panel map">
+      <div class="panelTitle"><i data-icon="phone"></i>Screen map<div class="spacer"></div><button id="overlay" aria-pressed="true">Overlay<span class="switch"></span></button></div>
+      <div class="canvas">
+        <div id="viewport"><div id="device"><div id="screen"></div><div id="boxes"></div></div></div>
+        <div class="zoom"><button id="bigger" aria-label="Zoom in"><i data-icon="plus"></i></button><button id="reset" aria-label="Reset zoom">100%</button><button id="smaller" aria-label="Zoom out"><i data-icon="minus"></i></button></div>
+      </div>
+      <div class="legend"><span class="label">Missing label</span><span class="size">Small target</span><span class="pass">Passed</span></div>
+    </section>
+    <section class="panel audit">
+      <div class="panelTitle"><i data-icon="scan"></i>Audit results<div class="spacer"></div><button id="info" aria-label="About these checks"><i data-icon="info"></i></button></div>
+      <div id="stats"></div><div id="tabs"></div>
+      <div id="results"></div>
+    </section>
+  </div>
+</main>
+<dialog><div class="panelTitle"><span id="modalTitle"></span><div class="spacer"></div><button id="close" aria-label="Close"><i data-icon="close"></i></button></div><div id="body"></div></dialog>
+<template id="music">
+  <div class="music">
+    <div class="system">9:41<span>▴ ▰</span></div>
+    <div class="island"></div>
+    <div class="sampleTop"><i data-icon="down"></i>NOW PLAYING<i data-icon="more"></i></div>
+    <div class="art">{{cover.svg}}</div>
+    <div class="track">Afterglow<small>Luna Vale</small></div><div class="heart"><i data-icon="heart"></i></div>
+    <div class="progress"><div></div><span>1:24</span><span>3:56</span></div>
+    <div class="transport"><i data-icon="shuffle"></i><i data-icon="prev"></i><i data-icon="pause"></i><i data-icon="next"></i><i data-icon="repeat"></i></div>
+    <div class="queue"><i data-icon="headphones"></i>Headphones<span></span><i data-icon="queue"></i></div>
+    <div class="gesture"></div>
+  </div>
+</template>
+<script>
+const embedded = /*CAPTURE*/null;
+{{audit.js}}
+{{viewer.js}}
+</script>
+</body></html>
