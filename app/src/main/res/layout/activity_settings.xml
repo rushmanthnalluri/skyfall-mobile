@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/skyfall_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="16dp">
+
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_skyfall_inset"
+                android:contentDescription="Back"
+                android:src="@drawable/ic_back" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="Skyfall Settings"
+                android:textColor="@color/skyfall_text_primary"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Overlay Settings -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_skyfall_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OVERLAY HUD"
+                android:textColor="@color/skyfall_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchOverlayEnabled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Show Element Bounding Boxes"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchOverlayBadges"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Show Numeric Index Badges"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchFilterSmall"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Filter Microscopic Elements"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <TextView
+                android:id="@+id/txtOffsetLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Vertical Offset: 0 px"
+                android:textColor="@color/skyfall_text_secondary"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/seekOverlayOffset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="500"
+                android:progress="250" />
+        </LinearLayout>
+
+        <!-- Local Servers -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_skyfall_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="LOCAL CONTROL SERVERS"
+                android:textColor="@color/skyfall_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchHttpServer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Enable HTTP REST Server"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <EditText
+                android:id="@+id/editHttpPort"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="HTTP Port (default 8080)"
+                android:inputType="number"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchWsServer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Enable WebSocket JSON-RPC Server"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <EditText
+                android:id="@+id/editWsPort"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="WebSocket Port (default 8081)"
+                android:inputType="number"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchNoA11yMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="No-Accessibility Headless Server Mode"
+                android:textColor="@color/skyfall_text_primary" />
+        </LinearLayout>
+
+        <!-- Reverse Uplink & Streaming -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_skyfall_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="REVERSE UPLINK &amp; STREAMING"
+                android:textColor="@color/skyfall_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/editReverseUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Reverse WebSocket URL (ws://...)"
+                android:inputType="textUri"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <EditText
+                android:id="@+id/editReverseToken"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Bearer Token (optional)"
+                android:inputType="textPassword"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchReverseEnabled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Connect to Reverse Host"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchReconnectAfterRestart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Reconnect After Boot / Update"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchKeepAwake"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Keep Screen Awake Watchdog"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchDeviceAudio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stream Device Media Audio (Android 10+)"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchAutoAcceptScreenShare"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Auto-Accept Screen Share Prompt"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchAutoAcceptInstall"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Auto-Accept APK Install Prompt"
+                android:textColor="@color/skyfall_text_primary" />
+        </LinearLayout>
+
+        <!-- Event Toggles & Sensitive Permissions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_skyfall_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="EVENT STREAM &amp; SAFETY GATES"
+                android:textColor="@color/skyfall_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchEventNotifications"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stream Notification Events"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchEventApps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stream App Foreground Transitions"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchEventBattery"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stream Battery &amp; Power Events"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchSmsGateway"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Enable SMS Gateway (Local Opt-In Only)"
+                android:textColor="@color/skyfall_text_primary" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchLocationSharing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Share Location Over Reverse Uplink"
+                android:textColor="@color/skyfall_text_primary" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveSettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Apply &amp; Restart Local Services"
+            android:textAllCaps="false" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnResetDefaults"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Reset Configuration to Defaults"
+            android:textAllCaps="false"
+            android:textColor="@color/skyfall_error" />
+    </LinearLayout>
+</ScrollView>

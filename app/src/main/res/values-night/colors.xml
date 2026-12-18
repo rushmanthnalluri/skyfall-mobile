@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="skyfall_bg">#0A0F1A</color>
+    <color name="skyfall_surface">#111928</color>
+    <color name="skyfall_surface_alt">#182338</color>
+    <color name="skyfall_border">#23324D</color>
+    <color name="skyfall_primary">#38BDF8</color>
+    <color name="skyfall_primary_dark">#0EA5E9</color>
+    <color name="skyfall_secondary">#818CF8</color>
+    <color name="skyfall_text_primary">#F1F5F9</color>
+    <color name="skyfall_text_secondary">#94A3B8</color>
+    <color name="skyfall_success">#34D399</color>
+    <color name="skyfall_warning">#FBBF24</color>
+    <color name="skyfall_error">#F87171</color>
+    <color name="skyfall_pill_bg">#122943</color>
+</resources>

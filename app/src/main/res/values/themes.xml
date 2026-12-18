@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Skyfall" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/skyfall_primary</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/skyfall_secondary</item>
+        <item name="android:colorBackground">@color/skyfall_bg</item>
+        <item name="colorSurface">@color/skyfall_surface</item>
+        <item name="colorOnSurface">@color/skyfall_text_primary</item>
+        <item name="android:statusBarColor">@color/skyfall_bg</item>
+        <item name="android:navigationBarColor">@color/skyfall_bg</item>
+    </style>
+
+    <style name="Theme.Skyfall.Transparent" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

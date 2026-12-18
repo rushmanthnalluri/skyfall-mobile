@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Skyfall</string>
+    <string name="accessibility_service_label">Skyfall Portal Bridge</string>
+    <string name="accessibility_service_description">Allows Skyfall to inspect visible UI trees, render interactive element overlays, execute remote gestures, and automate local or studio workflows on your device.</string>
+    <string name="notification_listener_label">Skyfall Event Stream</string>
+    <string name="ime_name">Skyfall Keyboard</string>
+    <string name="ime_subtitle">Automated UTF-8 &amp; Clipboard Bridge Active</string>
+    <string name="ime_switch_label">Switch Keyboard</string>
+    <string name="channel_servers_name">Local Portal Servers</string>
+    <string name="channel_reverse_name">Reverse Cloud Uplink</string>
+    <string name="channel_capture_name">Screen Capture &amp; Streaming</string>
+    <string name="channel_triggers_name">Trigger Automations</string>
+    <string name="status_online">Active</string>
+    <string name="status_offline">Inactive</string>
+    <string name="status_headless">Headless Ready</string>
+</resources>

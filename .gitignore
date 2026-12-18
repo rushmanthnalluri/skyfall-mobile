@@ -5,3 +5,10 @@ local.properties
 *.iml
 *.jks
 *.keystore
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+dist/
+*.egg-info/
+.DS_Store

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skyfall Studio — Mobile Control Deck</title>
+  <style>
+    :root {
+      --bg: #080d17;
+      --panel: #0f1726;
+      --inset: #152035;
+      --border: #23334e;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+      --amber: #fbbf24;
+      --emerald: #34d399;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; letter-spacing: 0.08em; color: var(--cyan); }
+    select, input, button {
+      background: var(--inset);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: #0284c7; border-color: #0ea5e9; }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 360px 1fr 380px;
+      gap: 14px;
+      padding: 14px;
+      overflow: hidden;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-body { padding: 12px; overflow: auto; flex: 1; }
+    .screen-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9 / 19.5;
+      background: #04070d;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    .screen-stage img, .screen-stage svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .screen-stage img { object-fit: contain; pointer-events: none; }
+    .node-row {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--inset);
+      margin-bottom: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-size: 12px;
+    }
+    .node-row:hover { border-color: var(--cyan); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(56,189,248,0.16);
+      color: var(--cyan);
+      margin-right: 6px;
+    }
+    .controls-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">SKYFALL STUDIO</span>
+    <select id="deviceSelect"><option value="">No device connected</option></select>
+    <button onclick="connectAdb()">Attach ADB Device</button>
+    <button class="primary" onclick="refreshSnapshot()">Refresh Screen &amp; Tree</button>
+    <span id="statusText" class="mono" style="margin-left:auto;color:var(--muted);">Ready</span>
+  </header>
+
+  <main>
+    <!-- Left: Interactive Device Screen -->
+    <section class="card">
+      <div class="card-head">
+        <span>DEVICE VIEWPORT</span>
+        <span id="pkgBadge" class="mono">-</span>
+      </div>
+      <div class="card-body">
+        <div id="screenStage" class="screen-stage" title="Click to tap, drag to swipe">
+          <img id="screenImg" alt="" />
+          <svg id="overlaySvg" viewBox="0 0 1080 2400" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <div class="controls-row">
+          <button onclick="sendGlobal(1)">Back</button>
+          <button onclick="sendGlobal(2)">Home</button>
+          <button onclick="sendGlobal(3)">Recents</button>
+        </div>
+        <div class="controls-row">
+          <input id="typeInput" placeholder="UTF-8 text input..." style="flex:1" />
+          <button onclick="sendText()">Type</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Center: Accessibility Tree Explorer -->
+    <section class="card">
+      <div class="card-head">
+        <span>ACCESSIBILITY ELEMENTS</span>
+        <span id="nodeCount" class="mono">0 nodes</span>
+      </div>
+      <div class="card-body" id="nodesList"></div>
+    </section>
+
+    <!-- Right: Live Event Console & Deep-Link Inspector -->
+    <section class="card">
+      <div class="card-head">
+        <span>EVENTS &amp; DEEP-LINK INSPECTOR</span>
+      </div>
+      <div class="card-body">
+        <div class="controls-row" style="margin-top:0;margin-bottom:10px;">
+          <input id="pkgInput" placeholder="Package (e.g. dev.skyfall.portal)" style="flex:1" />
+          <button onclick="inspectDeepLinks()">Links</button>
+        </div>
+        <pre id="deepLinkPre" class="mono" style="background:var(--inset);padding:8px;border-radius:8px;max-height:160px;overflow:auto;margin:0 0 12px 0;">Deep-link inspection output appears here.</pre>
+        <div class="card-head" style="padding:6px 0;border:none;">LIVE EVENT STREAM</div>
+        <div id="eventsFeed" class="mono"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentState = null;
+    let screenSize = { width: 1080, height: 2400 };
+    let dragStart = null;
+
+    async function api(path, body) {
+      const res = await fetch(path, {
+        method: body ? "POST" : "GET",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return res.json();
+    }
+
+    function selectedDevice() {
+      return document.getElementById("deviceSelect").value;
+    }
+
+    async function rpc(method, params = {}) {
+      const deviceId = selectedDevice();
+      if (!deviceId) throw new Error("Select a connected device first");
+      const out = await api("/api/rpc", { deviceId, method, params });
+      if (out.status === "error") throw new Error(out.error);
+      return out.result;
+    }
+
+    async function pollDevicesAndEvents() {
+      try {
+        const devs = await api("/api/devices");
+        const sel = document.getElementById("deviceSelect");
+        const prev = sel.value;
+        sel.innerHTML = devs.devices.length
+          ? devs.devices.map(d => `<option value="${d.id}">${d.name} [${d.transport}]</option>`).join("")
+          : '<option value="">No device connected</option>';
+        if (prev && devs.devices.some(d => d.id === prev)) sel.value = prev;
+
+        const ev = await api("/api/events");
+        document.getElementById("eventsFeed").innerHTML = ev.events.slice(0, 40).map(e =>
+          `<div style="padding:4px 0;border-bottom:1px solid #182338;">
+             <span class="pill">${e.type}</span>
+             <span style="color:#94a3b8">${JSON.stringify(e.payload || {})}</span>
+           </div>`
+        ).join("");
+      } catch (e) {}
+    }
+
+    async function connectAdb() {
+      const res = await api("/api/adb/connect", {});
+      document.getElementById("statusText").textContent =
+        res.status === "success" ? `Attached ${res.result.deviceId}` : res.error;
+      await pollDevicesAndEvents();
+    }
+
+    async function refreshSnapshot() {
+      try {
+        document.getElementById("statusText").textContent = "Capturing state...";
+        const state = await rpc("state", { filter: true });
+        currentState = state;
+        const phone = state.phoneState || {};
+        screenSize = phone.screen || screenSize;
+        document.getElementById("pkgBadge").textContent = phone.packageName || "-";
+        renderElements(state.elements || []);
+        try {
+          const shot = await rpc("screenshot", { hideOverlay: true });
+          document.getElementById("screenImg").src = "data:image/png;base64," + shot;
+        } catch (e) {}
+        document.getElementById("statusText").textContent = "Updated";
+      } catch (e) {
+        document.getElementById("statusText").textContent = e.message;
+      }
+    }
+
+    function renderElements(elements) {
+      const svg = document.getElementById("overlaySvg");
+      svg.setAttribute("viewBox", `0 0 ${screenSize.width} ${screenSize.height}`);
+      const colors = { clickable: "#38bdf8", editable: "#fbbf24", scrollable: "#a78bfa", checkable: "#34d399", focusable: "#60a5fa" };
+      svg.innerHTML = elements.map(el => {
+        const [l, t, r, b] = el.bounds;
+        const c = colors[el.category] || "#38bdf8";
+        return `<rect x="${l}" y="${t}" width="${r-l}" height="${b-t}" rx="12" fill="none" stroke="${c}" stroke-width="4" />`;
+      }).join("");
+
+      document.getElementById("nodeCount").textContent = `${elements.length} interactive`;
+      document.getElementById("nodesList").innerHTML = elements.map(el => {
+        const label = el.text || el.contentDescription || el.resourceId || el.className;
+        return `<div class="node-row" onclick="tapIndex(${el.index})">
+          <div><span class="pill">[${el.index}] ${el.category}</span><strong>${label}</strong></div>
+          <div class="mono" style="color:var(--muted);margin-top:3px;">${el.className} • center (${el.center[0]}, ${el.center[1]})</div>
+        </div>`;
+      }).join("");
+    }
+
+    async function tapIndex(idx) {
+      await rpc("tap", { index: idx });
+      setTimeout(refreshSnapshot, 350);
+    }
+
+    async function sendGlobal(action) {
+      await rpc("global", { action });
+      setTimeout(refreshSnapshot, 350);
+    }
+
+    async function sendText() {
+      const txt = document.getElementById("typeInput").value;
+      if (!txt) return;
+      const b64 = btoa(unescape(encodeURIComponent(txt)));
+      await rpc("keyboard/input", { base64_text: b64, clear: true });
+    }
+
+    async function inspectDeepLinks() {
+      const pkg = document.getElementById("pkgInput").value.trim();
+      if (!pkg) return;
+      const res = await rpc("app/deep-links", { package: pkg });
+      document.getElementById("deepLinkPre").textContent = JSON.stringify(res, null, 2);
+    }
+
+    const stage = document.getElementById("screenStage");
+    stage.addEventListener("mousedown", ev => {
+      const rect = stage.getBoundingClientRect();
+      dragStart = {
+        x: Math.round(((ev.clientX - rect.left) / rect.width) * screenSize.width),
+        y: Math.round(((ev.clientY - rect.top) / rect.height) * screenSize.height),
+      };
+    });
+    stage.addEventListener("mouseup", async ev => {
+      if (!dragStart) return;
+      const rect = stage.getBoundingClientRect();
+      const end = {
+        x: Math.round(((ev.clientX - rect.left) / rect.width) * screenSize.width),
+        y: Math.round(((ev.clientY - rect.top) / rect.height) * screenSize.height),
+      };
+      const dist = Math.hypot(end.x - dragStart.x, end.y - dragStart.y);
+      if (dist < 25) {
+        await rpc("tap", { x: end.x, y: end.y });
+      } else {
+        await rpc("swipe", { startX: dragStart.x, startY: dragStart.y, endX: end.x, endY: end.y, duration: 280 });
+      }
+      dragStart = null;
+      setTimeout(refreshSnapshot, 350);
+    });
+
+    setInterval(pollDevicesAndEvents, 2000);
+    pollDevicesAndEvents();
+  </script>
+</body>
+</html>

@@ -1,70 +1,135 @@
 # Skyfall
 
-An offline Android screen inspector for finding accessibility regressions. Capture a screen, change the design, and compare the two versions to see which controls need attention.
+**Autonomous Android Device Portal, Real-Time Accessibility HUD & Remote Control Plane**
 
-![Skyfall showing the interactive Pulse Music sample and its five findings](docs/skyfall.png)
+Skyfall is an original Kotlin Android automation portal paired with a zero-dependency Python SDK, CLI, and live **Skyfall Studio** web control deck. It exposes local, ADB, and outbound reverse-WebSocket interfaces for inspecting live UI hierarchies, rendering color-coded interactive bounding-box overlays, injecting touch gestures and UTF-8 keyboard input, streaming screens over WebRTC, inspecting deep links, and running event-driven automation triggers.
 
-## Try it
+---
 
-The Android app opens with **Pulse Music**, an illustrated sample with 11 controls. Tap the heart on the map to locate a missing label. Choose **Compare** to see one new finding and three that disappeared since the earlier design. This demo works without granting any permissions.
+## Architecture
 
-For the same demo in a desktop browser, build the single-file viewer with `./gradlew bundleViewer` and open [the generated HTML](app/build/generated/viewer/index.html) locally. To review real screens on a laptop, export each capture from the phone, open one report and use **Open report** to load the other.
+```text
++-------------------------------------------------------------------+
+|                      Skyfall Android Portal                       |
+|                        (dev.skyfall.portal)                       |
+|                                                                   |
+|  [SkyfallAccessibilityService]  [ElementOverlayManager (HUD)]     |
+|  [SkyfallImeService (UTF-8)]    [SkyfallNotificationListener]     |
+|  [DeepLinkInspector (AXML)]     [TriggerEngine & Scheduler]       |
+|  [WebRtcStreamManager]          [DeviceFileBridge / ApkInstaller] |
+|  [SmsBridge (Opt-In)]           [PortalDaemonService (No-A11y)]   |
+|                                                                   |
+|  Transports:                                                      |
+|   ├── Local HTTP/1.1 (:8080)      -> Bearer Auth + JSON API       |
+|   ├── Local WebSocket (:8081)     -> JSON-RPC + Live Event Stream |
+|   ├── ADB ContentProvider         -> content://dev.skyfall.portal |
+|   └── Reverse Uplink (WSS/WS)     -> Outbound Cloud / Studio Hub  |
++---------------------------------+---------------------------------+
+                                  |
+              adb forward / LAN / Outbound Reverse WebSocket
+                                  v
++-------------------------------------------------------------------+
+|                  Skyfall Companion & Web Studio                   |
+|    Python SDK (`skyfall_sdk`)  |  CLI (`skyfall_cli.py`)          |
+|    Skyfall Studio (`http://127.0.0.1:8899`, Hub `ws://:8765`)     |
++-------------------------------------------------------------------+
+```
 
-## Build and run
+---
 
-Use JDK 17, Android SDK platform 35 and build tools 35.0.0. Set `ANDROID_HOME` to the SDK directory or open the project in Android Studio. The Gradle wrapper and Android plugin versions are pinned. An initial build downloads dependencies.
+## Key Capabilities
 
-```sh
+- **Live Accessibility Tree & HUD Overlay**: Extracts bounded multi-window UI hierarchies (`NodeTreeExtractor` with cycle/depth/timeout guards) and renders translucent color-coded boxes (`clickable`, `editable`, `scrollable`, `checkable`, `focusable`) with sequential `[0]`, `[1]`, ... index badges.
+- **Four-Way Transport Plane**:
+  - **Local HTTP (`8080`)**: RESTful GET inspection and POST action endpoints with Bearer token protection and payload bounds (`1 MiB` default, `24 MiB` uploads).
+  - **Local WebSocket (`8081`)**: Bidirectional JSON-RPC, binary `files/download` frames, raw `PING`/`PONG` keepalive, and live event streaming (`raw` or `?eventFormat=rpc`).
+  - **ADB ContentProvider**: Headless `content query` and `content insert` control via `content://dev.skyfall.portal/`.
+  - **Reverse Cloud Uplink**: Outbound WebSocket service with `{deviceId}` template support, exponential reconnect backoff, generation gating, and boot/update auto-reconnect.
+- **Custom UTF-8 Input Method (`Skyfall Keyboard`)**: Reliable Unicode/Base64 text commit, input clearing, hardware keycode dispatch, and clipboard read/write proxy.
+- **Screenshots & WebRTC Screen Streaming**: Dual-path PNG capture (`AccessibilityService.takeScreenshot` on API 30+ and `MediaProjection` fallback) plus multi-viewer WebRTC screen streaming (`1..5` concurrent viewers, aspect-fit `maxWidth`/`maxHeight`, and DataChannel touch/swipe input).
+- **Deep-Link Manifest Lab**: Pure-Kotlin binary `AndroidManifest.xml` (`AXML`) parser inspecting base + split APK `ACTION_VIEW` declarations and resolving candidate URIs via `PackageManager` without launching target apps.
+- **Trigger Automation Engine**: Time-based (`TIME_DELAY`, `TIME_ABSOLUTE`, `TIME_DAILY`, `TIME_WEEKLY`) and event-based (`NOTIFICATION_POSTED`, `APP_ENTERED`, `BATTERY_LEVEL_CHANGED`, `SMS_RECEIVED`, etc.) rules with template rendering (`{{package}}`, `{{title}}`, `{{text}}`), cooldowns, max-run caps, and run history.
+- **File Bridge, Split-APK Installer & Policy-Gated SMS Gateway**: Remote storage browsing/upload/download/fetch/push, multi-split `PackageInstaller` deployment, and an explicitly opt-in SMS gateway.
+- **Skyfall Studio & Python SDK**: Zero-dependency Python 3.10+ SDK, CLI, and browser-based device control deck with interactive SVG element boxes, click-to-tap, drag-to-swipe, live event feed, and deep-link inspection.
+
+---
+
+## Transport Capability Matrix
+
+| Capability | ADB ContentProvider | Local HTTP (`8080`) | Local WebSocket (`8081`) | Reverse WebSocket |
+| --- | :---: | :---: | :---: | :---: |
+| Tree / State / Version / Packages | Yes | Yes | Yes | Yes (headless subset when A11y off) |
+| Gestures (`tap`, `swipe`, `global`) | Via `insert` | POST | Yes | Yes |
+| Keyboard & Overlay Config | Yes | Yes | Yes | Yes |
+| Clipboard Get / Set | Yes | Yes | Yes | Yes |
+| Screenshot (`PNG` Base64) | — | GET/POST | Yes | Yes |
+| Deep-Link Discovery & Resolution | Query | POST | Yes | Yes (headless-safe) |
+| Triggers CRUD & Run History | Query / Insert | POST | Yes | Yes (headless-safe) |
+| File Operations (`files/*`, API 30+) | — | POST | Yes (binary download) | Yes |
+| Split-APK Install (`install`) | — | — | Yes | Yes |
+| WebRTC Live Streaming & Signaling | — | — | — | Yes |
+| SMS Gateway (`sms/*`, opt-in) | Query / Insert | POST | Yes | Yes (headless-safe) |
+
+---
+
+## Quick Start
+
+### 1. Build & Install the Android App
+
+Requirements: **JDK 17**, **Android SDK Platform 35**, **Build Tools 35.0.0**, Android 8.0+ (`minSdk 26`).
+
+```bash
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.skyfall/.MainActivity
+adb shell am start -n dev.skyfall.portal/.ui.MainActivity
 ```
 
-Use Android 8.0 or later with an up-to-date Android System WebView. The debug APK is for development. Release signing and store distribution are outside this project.
+Enable **Skyfall Portal Bridge** in **Settings -> Accessibility**, and optionally grant **Display over other apps**, **Notification Access**, and **Skyfall Keyboard**.
 
-## Inspect a real screen
+### 2. Control via ADB ContentProvider
 
-1. On a device you control, choose **New capture**. Read the disclosure and enable Skyfall in Android Accessibility settings if you want to proceed. Android may restrict accessibility for sideloaded applications.
-2. Return to Skyfall, choose **New capture → Start inspector**, and open a screen you have permission to inspect. The floating toolbar closes after two minutes. **Move** switches between the top and bottom edges.
-3. Tap **Capture**. The overlay marks missing labels in red, small targets in amber and other tested controls in green. These outlines are a snapshot and disappear after eight seconds or a window change.
-4. Tap **Review**. Real screens appear as wireframes. Choose a finding for guidance or open **Controls** to inspect a passing element.
-5. Repeat after a UI change, then select **Compare** on the latest capture. Use **Captures** to revisit or delete saved screens. Disable the service in Android settings when finished.
+```bash
+# Retrieve your Bearer token
+adb shell content query --uri content://dev.skyfall.portal/auth_token
 
-## How it works
+# Inspect combined UI tree + phone telemetry
+adb shell content query --uri content://dev.skyfall.portal/state
 
-| Component | Responsibility |
-| --- | --- |
-| [InspectorService](app/src/main/java/dev/skyfall/InspectorService.java) | User-initiated capture, accessibility overlay and session lifecycle |
-| [ScreenReader](app/src/main/java/dev/skyfall/ScreenReader.java) | Traverses visible nodes, clips bounds, converts pixels to dp and reduces labels to booleans |
-| [Archive](app/src/main/java/dev/skyfall/Archive.java) | Atomically replaces a private journal of the latest 20 captures |
-| [Audit engine](studio/audit.js) | Evaluates the two checks and compares findings by control and rule |
-| [Viewer](studio/viewer.js) | Shared interface for the Android WebView and standalone HTML reports |
-
-The reader checks enabled interactive nodes. A name can come from a description, hint, static text or named non-interactive descendant. Entered values do not count as input labels. A target is flagged if either visible dimension is below 48 dp. Scroll-only containers are drawn but excluded from both rules.
-
-Matching uses a hashed resource ID when available and a tree path otherwise, plus role and occurrence order. A finding marked **Gone** could reflect a removed or reordered control. Compare the same screen in the same state. Clipping, custom drawing, delegate touch regions and incomplete accessibility trees can all affect accuracy. Manually check TalkBack, contrast and focus navigation before shipping.
-
-Traversal stops descending at 48 levels, 1,500 visits or a 1.2 second traversal budget. At most 250 controls are stored. Truncated scans display a warning.
-
-## Data boundaries
-
-The app requests no Internet permission, takes no screenshots and performs no gestures. Accessibility access is sensitive. The tree is requested on **Capture** only. The archive stores the package name, timestamp, dimensions, matching keys, roles, bounds and label presence. Identifiers and geometry can reveal which app or screen you used. Hashes are matching aids and offer no secrecy guarantee.
-
-Export uses Android's document picker and includes one selected capture alongside the built-in samples. Reports contain executable JavaScript. Open only trusted files directly. **Open report** parses and validates the data record without executing imported HTML. Reports opened in the browser stay in memory for that tab.
-
-## Verify
-
-```sh
-./gradlew testDebugUnitTest lintDebug
-node --test tests/audit.test.js
-./gradlew bundleViewer
-python -m pip install playwright==1.51.0
-python -m playwright install chromium
-python tests/viewer.py
+# Type UTF-8 text via Skyfall Keyboard
+adb shell content insert --uri content://dev.skyfall.portal/keyboard/input --bind base64_text:s:"SGVsbG8gU2t5ZmFsbA=="
 ```
 
-Use Node 20+ and Python 3.10+. Set `CHROMIUM` to an installed browser executable to skip the browser download. The JVM suite uses Robolectric for Android node handling. The browser suite tests the sample, resizing, comparisons, single-capture export, import validation and a simulated Android bridge. The live toolbar still needs a device check.
+### 3. Control via Python CLI & Skyfall Studio
 
-## Background
+```bash
+# Forward local ports & test connection (token auto-fetched via ADB)
+python -m companion.skyfall_cli ping
+python -m companion.skyfall_cli state
+python -m companion.skyfall_cli screenshot -o screen.png
 
-[MobileRun Portal](https://github.com/droidrun/mobilerun-portal) inspired the idea of visualizing Android accessibility nodes. Skyfall independently implements a local review workflow with its own viewer, sample artwork, audit rules and comparison engine. It has no remote automation server.
+# Launch Skyfall Studio (Web UI on :8899, Reverse WebSocket Hub on :8765)
+python -m companion.skyfall_cli studio
+```
+
+Open `http://127.0.0.1:8899` in your browser, then click **Attach ADB Device** or point **Reverse Uplink** on the phone to `ws://<your-pc-ip>:8765/ws/{deviceId}`.
+
+---
+
+## Documentation
+
+- [Local API Reference (HTTP, WebSocket, ContentProvider)](docs/local-api.md)
+- [Reverse Uplink & WebRTC Streaming Protocol](docs/reverse-connection.md)
+- [Trigger Rules & Live Event Contracts](docs/triggers.md)
+- [Deep-Link Manifest Inspection & URI Resolution](docs/deep-links.md)
+
+---
+
+## Verification
+
+```bash
+# Android unit & Robolectric tests + lint + debug APK
+./gradlew testDebugUnitTest lintDebug assembleDebug
+
+# Python SDK, RFC-6455 transport, and Reverse Hub tests
+python -m unittest discover -s tests -v
+```

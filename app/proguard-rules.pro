@@ -1,0 +1,3 @@
+-keep class dev.skyfall.portal.** { *; }
+-dontwarn org.java_websocket.**
+-keep class org.webrtc.** { *; }

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/skyfall_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="14dp">
+
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_skyfall_inset"
+                android:contentDescription="Back"
+                android:src="@drawable/ic_back" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="Create Trigger Rule"
+                android:textColor="@color/skyfall_text_primary"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_skyfall_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <EditText
+                android:id="@+id/editRuleName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Rule Name (e.g. OTP Alert)"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <Spinner
+                android:id="@+id/spinnerSource"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp" />
+
+            <EditText
+                android:id="@+id/editPromptTemplate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Prompt Template (supports {{package}}, {{title}}, {{text}})"
+                android:minLines="2"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <EditText
+                android:id="@+id/editPackageFilter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Package Filter (optional)"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <EditText
+                android:id="@+id/editTextFilter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Text/Message Filter (optional)"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <EditText
+                android:id="@+id/editCooldown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Cooldown Seconds (default 0)"
+                android:inputType="number"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <EditText
+                android:id="@+id/editNumericParam"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Delay mins / Battery % / Daily HHMM (optional)"
+                android:inputType="number"
+                android:textColor="@color/skyfall_text_primary"
+                android:textColorHint="@color/skyfall_text_secondary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSaveRule"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Save Trigger Rule"
+                android:textAllCaps="false" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
