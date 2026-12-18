@@ -1,5 +1,8 @@
 package dev.skyfall.portal.voice
 
+import android.Manifest
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.content.Intent
 import androidx.core.content.edit
 import android.os.Bundle
@@ -20,11 +23,52 @@ class VoiceActivity : AppCompatActivity() {
     private var selected = 0
     private var saved: Profile? = null
 
+    private val permissions = listOf(
+        Communication.CONTACTS to Manifest.permission.READ_CONTACTS,
+        Communication.CALLS to Manifest.permission.CALL_PHONE,
+        Communication.MESSAGES to Manifest.permission.SEND_SMS,
+    )
+
+    private fun permissionToggles() = listOf(ui.voiceContacts, ui.voiceCalls, ui.voiceMessages)
+
+    private fun setupHandsFree() {
+        val prefs = Profile.prefs(this)
+        val entry = ComponentName(this, VoiceLauncherActivity::class.java)
+        ui.voiceLauncher.isChecked = packageManager.getComponentEnabledSetting(entry) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        ui.voiceLauncher.setOnClickListener {
+            val state = if (ui.voiceLauncher.isChecked) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            packageManager.setComponentEnabledSetting(entry, state, PackageManager.DONT_KILL_APP)
+        }
+        ui.voiceAwake.isChecked = prefs.getBoolean("voiceAwake", false)
+        ui.voiceAwake.setOnClickListener { prefs.edit { putBoolean("voiceAwake", ui.voiceAwake.isChecked) } }
+        permissionToggles().forEachIndexed { index, toggle ->
+            val (key, permission) = permissions[index]
+            toggle.setOnClickListener {
+                if (toggle.isChecked && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                    toggle.isChecked = false
+                    requestPermissions(arrayOf(permission), 200 + index)
+                } else prefs.edit { putBoolean(key, toggle.isChecked) }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(code, names, grants)
+        val (key, permission) = permissions.getOrNull(code - 200) ?: return
+        val granted = names.firstOrNull() == permission && grants.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        Profile.prefs(this).edit { putBoolean(key, granted) }
+        if (!granted) message("Permission declined. You can still use numbers, drafts and the dialer.")
+        refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         ui = ActivityVoiceBinding.inflate(layoutInflater)
         setContentView(ui.root)
+        setupHandsFree()
         ViewCompat.setOnApplyWindowInsetsListener(ui.root) { view, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             view.setPadding(b.left,b.top,b.right,b.bottom)
@@ -128,6 +172,10 @@ class VoiceActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
+        permissionToggles().forEachIndexed { index, toggle ->
+            val (key, permission) = permissions[index]
+            toggle.isChecked = Communication.allowed(this, key, permission)
+        }
         ui.bridge.isVisible = !StateHub.isAccessibilityReady()
         ui.startVoice.isEnabled = StateHub.isAccessibilityReady()
         ui.startVoice.text = if (Sessions.running()) "Stop session" else "Start voice"

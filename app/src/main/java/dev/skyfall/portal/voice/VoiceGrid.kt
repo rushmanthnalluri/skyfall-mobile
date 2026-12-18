@@ -45,10 +45,17 @@ internal class VoiceGrid(context: Context) : View(context) {
         area = null
     }
 
+    fun gesture(step: Step): GridGesture? {
+        val from = select(step.target ?: return null, false) ?: return null
+        val to = if (step.op == Op.DRAG) select(step.value.toInt(), false) ?: return null else null
+        return GridGesture(from, to)
+    }
+
     fun select(id: Int, zoom: Boolean): UiBounds? {
         if (!attached || width == 0 || height == 0 || id !in 1..9) return null
         val cell = (area ?: full).cell(id)
-        if (zoom && minOf(cell.width,cell.height) >= 90) {
+        if (zoom) {
+            if (minOf(cell.width,cell.height) < 48) return null
             area = cell
             invalidate()
         }
@@ -80,5 +87,16 @@ internal class VoiceGrid(context: Context) : View(context) {
             pen.textAlign = Paint.Align.CENTER
             canvas.drawText(i.toString(),x,y+radius*.42f,pen)
         }
+    }
+}
+
+internal data class GridGesture(val from: UiBounds, val to: UiBounds?) {
+    fun description(step: Step) = when (step.op) {
+        Op.DRAG -> "Drag from cell ${step.target} to cell ${step.value}"
+        Op.DOUBLE -> "Double tap cell ${step.target}"
+        Op.HOLD -> "Long press cell ${step.target}"
+        Op.PINCH_IN -> "Pinch in at cell ${step.target}"
+        Op.PINCH_OUT -> "Pinch out at cell ${step.target}"
+        else -> "Touch cell ${step.target}"
     }
 }

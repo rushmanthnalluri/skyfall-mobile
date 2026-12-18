@@ -73,6 +73,9 @@ internal class VoicePill(private val context: Context, private val command: (Str
         root.addView(status)
         root.addView(editor)
         root.addView(row)
+        if (Profile.prefs(context).getBoolean("voiceAwake", false)) {
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        }
         wm.addView(root,params)
     }
     fun show(message: String) { status.text = message }
@@ -91,7 +94,7 @@ internal class VoicePill(private val context: Context, private val command: (Str
         wm.updateViewLayout(root,params)
     }
     fun keyboard() {
-        params.flags = 0
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         editor.visibility = View.VISIBLE
         type.setText(R.string.voice_send)
         wm.updateViewLayout(root,params)
@@ -103,7 +106,7 @@ internal class VoicePill(private val context: Context, private val command: (Str
         editor.setText("")
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(editor.windowToken,0)
         editor.visibility = View.GONE
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         type.setText(R.string.voice_type)
         wm.updateViewLayout(root,params)
         root.postDelayed({ command(text) },350)

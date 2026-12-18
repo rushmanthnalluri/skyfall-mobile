@@ -1,6 +1,8 @@
 package dev.skyfall.portal.voice
 
 import android.content.Context
+import android.content.Intent
+import android.widget.CompoundButton
 import android.view.View
 import android.widget.Button
 import android.widget.Spinner
@@ -37,5 +39,28 @@ class VoiceActivityTest {
         val output = Trajectory(context).render()
         assertFalse(output.contains("step-0."))
         assertTrue(output.contains("step-30."))
+    }
+
+    @Test fun optionalVoiceCapabilitiesDefaultOff() {
+        val activity = Robolectric.buildActivity(VoiceActivity::class.java).setup().get()
+        for (id in listOf(R.id.voice_launcher, R.id.voice_contacts, R.id.voice_calls, R.id.voice_messages, R.id.voice_awake)) {
+            assertFalse(activity.findViewById<CompoundButton>(id).isChecked)
+        }
+        activity.finish()
+    }
+
+    @Test fun permissionsOffUseDraftIntentsOnly() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val draft = Communication.prepare(app, Step(Op.MESSAGE, "2025550100\nSee you soon")).single()
+        assertFalse(draft.direct)
+        Communication.dispatch(app, draft)
+        val sms = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_SENDTO, sms.action)
+        assertEquals("See you soon", sms.getStringExtra("sms_body"))
+        assertEquals("smsto:2025550100", sms.dataString)
+        val call = Communication.prepare(app, Step(Op.DIAL, "2025550100")).single()
+        assertFalse(call.direct)
+        Communication.dispatch(app, call)
+        assertEquals(Intent.ACTION_DIAL, shadowOf(app).nextStartedActivity.action)
     }
 }

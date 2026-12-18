@@ -2,15 +2,14 @@ package dev.skyfall.portal.voice
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.media.AudioManager
 import android.content.Intent
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.model.UiNodeElement
-import dev.skyfall.portal.model.UiBounds
 import dev.skyfall.portal.service.GestureController
 import dev.skyfall.portal.service.SkyfallAccessibilityService
 import org.json.JSONArray
@@ -34,7 +33,15 @@ internal data class Screen(
                 .put("kind", it.category.name).put("focused", it.focused).put("checked", it.checked)
         }))
 
-    fun stamp() = "$window/${forModel()}/" + controls.joinToString { "${it.index}:${it.resourceId}:${it.bounds}:${it.label()}" }
+    fun reading(text: Boolean): List<String> {
+        val items = if (text) lines else controls.map {
+            val state = if (it.checkable) (if (it.checked) ", checked" else ", unchecked") else ""
+            "${it.index}, ${it.label().ifBlank { it.category.name.lowercase() }}$state"
+        }.ifEmpty { lines }
+        return items.chunked(6).map { it.joinToString(". ") }
+    }
+
+    fun stamp() = "$window/${forModel()}/" + controls.joinToString { "${it.index}:${it.resourceId}:${it.bounds}:${it.label()}:${if (it.editable) it.text else ""}" }
     fun resolve(step: Step): UiNodeElement {
         val candidates = when {
             step.target != null -> controls.filter { it.index == step.target }
@@ -78,7 +85,7 @@ internal class Phone(val service: SkyfallAccessibilityService) {
         return Screen(pkg, root.windowId, tree.interactiveElements.filter { it.packageName == pkg }, lines.toList())
     }
 
-    fun execute(step: Step, screen: Screen?, pill: Rect, cell: UiBounds?): Boolean {
+    fun execute(step: Step, screen: Screen?, pill: Rect, gesture: GridGesture?): Boolean {
         if (!ready()) return false
         if (screen != null && service.rootInActiveWindow?.windowId != screen.window) return false
         return when (step.op) {
@@ -86,17 +93,14 @@ internal class Phone(val service: SkyfallAccessibilityService) {
             Op.BACK -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             Op.RECENTS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
             Op.APP -> launch(step.value)
-            Op.MESSAGE -> {
-                val number = step.value.substringBefore('\n')
-                val compose = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto",number,null))
-                    .putExtra("sms_body",step.value.substringAfter('\n'))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                service.startActivity(compose)
-                true
-            }
-            Op.DIAL -> {
-                service.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", step.value, null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Op.NOTIFICATIONS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+            Op.QUICK_SETTINGS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+            Op.VOLUME_UP, Op.VOLUME_DOWN -> {
+                service.getSystemService(AudioManager::class.java).adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    if (step.op == Op.VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    AudioManager.FLAG_SHOW_UI,
+                )
                 true
             }
             Op.NUMBERS, Op.HIDE -> {
@@ -105,17 +109,31 @@ internal class Phone(val service: SkyfallAccessibilityService) {
                 StateHub.refreshOverlay(service)
                 true
             }
-            Op.TAP, Op.TOUCH -> {
-                val b = cell ?: checkNotNull(screen).resolve(step).bounds
-                if (pill.contains(b.centerX,b.centerY)) throw VoiceProblem("Say move to shift the voice panel, then retry.")
-                GestureController.tap(service,b.centerX.toFloat(),b.centerY.toFloat())
+            Op.TAP, in gridActions -> {
+                val b = gesture?.from ?: checkNotNull(screen).resolve(step).bounds
+                val x = b.centerX.toFloat()
+                val y = b.centerY.toFloat()
+                if (pill.contains(b.centerX, b.centerY)) throw VoiceProblem("Say move to shift the panel, then retry.")
+                when (step.op) {
+                    Op.HOLD -> GestureController.tap(service, x, y, 850)
+                    Op.DOUBLE -> GestureController.doubleTap(service, x, y)
+                    Op.PINCH_IN, Op.PINCH_OUT -> GestureController.pinch(
+                        service, x, y, b.width * .44f, step.op == Op.PINCH_OUT)
+                    Op.DRAG -> {
+                        val to = checkNotNull(gesture?.to)
+                        if (pill.contains(to.centerX, to.centerY)) throw VoiceProblem("Say move, then retry.")
+                        GestureController.swipe(service, x, y, to.centerX.toFloat(), to.centerY.toFloat(), 950)
+                    }
+                    else -> GestureController.tap(service, x, y)
+                }
             }
             Op.TYPE -> {
                 val target = checkNotNull(screen).resolve(step)
                 val field = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
                 val rect = Rect().also { field.getBoundsInScreen(it) }
                 if (field.isPassword || !field.isEditable || field.packageName?.toString() != screen.pkg ||
-                    !rect.contains(target.bounds.centerX,target.bounds.centerY)) return false
+                    !rect.contains(target.bounds.centerX,target.bounds.centerY) ||
+                    field.text?.toString().orEmpty() != target.text) return false
                 field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.value)
                 })
@@ -136,8 +154,10 @@ internal class Phone(val service: SkyfallAccessibilityService) {
     @Suppress("DEPRECATION")
     private fun launch(name: String): Boolean {
         val pm = service.packageManager
+        fun appLabel(text: String) = normalize(text).filterNot(Char::isWhitespace)
+        val wanted = appLabel(name)
         val matches = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
-            .filter { it.activityInfo.packageName == name || normalize(it.loadLabel(pm).toString()) == normalize(name) }
+            .filter { it.activityInfo.packageName == name || appLabel(it.loadLabel(pm).toString()) == wanted }
             .map { it.activityInfo.packageName }.distinct()
         val pkg = matches.singleOrNull() ?: throw VoiceProblem("Say open and the exact app name.")
         val intent = pm.getLaunchIntentForPackage(pkg) ?: return false

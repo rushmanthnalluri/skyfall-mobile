@@ -112,11 +112,17 @@ internal class Speech(
                 pause()
                 if (code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || code == SpeechRecognizer.ERROR_NO_MATCH) {
                     failures = 0
-                } else if (++failures >= 3 || code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                } else if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
+                    code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                    code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
                     error("Mic paused. Check speech service and permission, then Resume.")
                     return
+                } else {
+                    // The phone can temporarily lose network or microphone access. Retry only
+                    // while the user-started session is active, without extending its idle timer.
+                    failures = (failures + 1).coerceAtMost(5)
                 }
-                schedule(500L + failures*1000)
+                schedule(if (failures == 0) 500L else 1000L shl (failures - 1))
             }
             override fun onBeginningOfSpeech() = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit

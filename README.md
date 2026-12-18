@@ -8,7 +8,9 @@ Skyfall is an original Kotlin Android automation portal paired with a zero-depen
 
 Open **Run task** to enable the accessibility bridge and configure voice. Local commands such as “open Clock”, “show numbers”, “tap five” and “read screen” need no AI key. Use the voice grid for controls without accessible labels. Say “stop” to close the session when listening.
 
-For longer tasks, connect Gemini, OpenAI, an OpenAI-compatible endpoint or the optional Studio relay. The phone plans one step at a time with the selected provider and asks for confirmation before AI taps and text changes. See the [voice setup, command reference and privacy guide](docs/voice.md) before enabling screenshots or sharing screen data.
+For hands-free use, enable the optional **Skyfall Voice** launcher entry and ask a compatible Android assistant to open it. Say “Skyfall wake up”, then try “call Alex”, “dictate” or “show grid” followed by “drag seven to nine”. Calls and SMS have separate opt-ins and spoken confirmations.
+
+Say “order food” or “stock quote” for guided preparation and lookup. For longer tasks, connect Gemini, OpenAI, an OpenAI-compatible endpoint or the optional Studio relay. The phone plans one step at a time with the selected provider and asks for confirmation before AI taps and text changes. See the [voice setup, command reference and privacy guide](docs/voice.md) before enabling screenshots or sharing screen data.
 
 ---
 

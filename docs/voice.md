@@ -1,39 +1,74 @@
 # Skyfall Voice
 
-## Get started
+## One-time setup
 
-Open **Run task** on the dashboard. Enable **Skyfall Portal Bridge** in Android Accessibility, then return. Leave **Local commands only** selected and press **Start voice**. Allow microphone access when Android prompts. Wait for **Listening** and say “open Clock”, then “read screen”.
+1. Open **Run task** on the dashboard. Select **Enable accessibility**, turn on **Skyfall Portal Bridge** in Android settings, then return.
+2. Leave **Local commands only** selected to use navigation, dictation, calls and SMS without an AI key. Select **Start voice** and grant microphone access. Wait for **Listening**, then say “open Clock” and “read screen”. Say “stop” to end the session.
+3. Under **Hands-free access**, choose the options you need. Each switch takes effect independently. **Keep the screen awake** applies to the next voice session. Contact lookup, calls, SMS, keeping the screen awake and the extra launcher entry are off by default.
+4. For an optional voice launch, enable **Add Skyfall Voice to the launcher**. Keep your existing wake-word assistant as the default. Ask it to “open Skyfall Voice” on the unlocked phone. Once Skyfall announces standby, say **“Skyfall wake up”**. Support for launching a second app icon by name varies across Android assistants and launchers.
 
-Android's initial setup, permissions, device unlock and app-specific security checks may require a helper or another assistive input. Skyfall has no always-on wake word. It recognizes English commands in an active session. Your Android speech service may process audio online, including in local command mode.
+Alternatively, use the **Skyfall Voice** Quick Settings tile, the dashboard or Android's assistant gesture. The gesture requires selecting Skyfall under **Default assistant settings**, which can replace the previous assistant's wake word. Android setup, unlocking, security checks and permission prompts may require a helper or another accessible input method.
 
-After setup, start or stop a session from **Start voice**, the **Skyfall Voice** Quick Settings tile, or the system assistant gesture. Add the tile using the Quick Settings editor. Use **Default assistant settings** to select Skyfall where Android offers it. Some launchers and device manufacturers restrict assistant gestures.
+### Pause, resume and stop
 
-The floating panel shows the current state. Speech recognition pauses during spoken replies to avoid hearing its own prompts. Wait for **Listening** before speaking again. Say “move” if the panel covers a target. **Type** accepts a command or a confirmation from the keyboard. **Mute** disables listening until you tap Resume. You can also stop via the foreground notification. Screen-off, accessibility shutdown and five minutes without input end the session.
-
-## Speak one instruction at a time
-
-| Say | What happens |
+| Say | Effect |
 | --- | --- |
-| “Open Alight Motion” | Launches the exact app name if installed. |
-| “Show numbers”, “read screen”, “tap zero”, “tap Search” | Shows the portal HUD, reads up to twelve controls or selects a target. Ambiguous labels need a number. |
-| “Scroll down”, “swipe left” | Moves the page down or the finger left. |
-| “Type Hello Sam” | Replaces the focused field's contents. Custom editors may reject Android's set-text action. |
-| “Show grid”, “zoom five”, “touch two”, “confirm” | Divides the screen into nine cells, narrows to the center, then taps the top-middle cell after review. Say “hide grid” to dismiss. |
-| “Message 202 555 0123 saying I am on my way” | Opens an SMS draft. Check the recipient and message before sending. |
-| “Call 202 555 0123” | Opens the dialer. Verify the number and use the dialer's call button. |
-| “Back”, “home”, “recent apps” | Navigates Android. |
-| “Repeat”, “help”, “cancel”, “stop” | Repeats the last reply, explains commands, cancels the request or ends the session. |
+| “Pause” | Cancels pending work and enters standby. The microphone stays active. |
+| “Skyfall wake up” | Resumes listening for commands during standby. |
+| “Mute” | Cancels pending work and turns off recognition. Tap **Resume** to restore it. Use “pause” when you need voice-only recovery. |
+| “Move” | Moves the floating panel between the top and bottom of the display. |
+| “Repeat”, “help”, “cancel” | Repeats the last reply, gives contextual help or cancels the current request. |
+| “Stop” | Closes the session. Screen off, Accessibility shutdown or five minutes without input also end it. |
 
-The grid is intended for sighted users navigating custom drawing surfaces. The numbers run from one to nine in reading order. The accessibility HUD starts at zero. A gesture dispatch does not prove the target app completed the operation.
+Speak one instruction at a time. Skyfall pauses recognition while speaking so it cannot hear its own confirmations. Wait for **Listening** to speak again. The panel's **Type** button provides an alternate input. Transient recognizer failures retry automatically during the active session. Android's speech service may process audio online, including in standby or local command mode. There is no background wake word after a session ends.
+
+## Calls and messages
+
+- Say “call Alex Smith” or “text Alex Smith saying I will be ten minutes late”. Enable **Recognize saved contact names** for exact display-name lookup. You can also speak a phone number digit by digit. If Skyfall finds several numbers, say “choose two” to select the second. It then reads back the chosen number.
+- With direct calling and SMS off, say **“confirm dialer”** or **“confirm draft”**. Check what Android opened. Use “read screen” followed by “tap call” or “tap send” if the app exposes the button. “Dial” always opens the dialer.
+- To place calls or submit SMS directly, turn on the relevant options and grant the Android permissions. Listen to the full recipient and message. Say **“confirm call”** or **“confirm message”** only when correct. A bare “confirm” cannot authorize either. Say “cancel” to start over. Review expires after 90 seconds. A direct call ends Skyfall's session to release the microphone.
+- These actions use the mobile plan and may incur charges. Set a default SMS SIM on multi-SIM devices. Android can restrict direct SMS, background activity launches or call handling. SMS submission does not verify delivery. Check Messages before retrying. Use the phone's emergency facilities for emergencies.
+- Confirmation is not speaker authentication. People or recordings nearby can issue commands. Use a private environment. Recipients and messages are spoken aloud. The direct voice flow does not enable the portal's remote SMS gateway. Android permissions apply to the entire Skyfall app. Review the gateway, notification and trigger settings separately.
+
+## Navigation and dictation
+
+| Say | Effect |
+| --- | --- |
+| “Open Alight Motion”, “back”, “home”, “recent apps” | Launches an installed app by name or navigates Android. |
+| “Read screen”, “read more” | Speaks six controls at a time, including numbers and checked states. |
+| “Read text”, “read more” | Reads batches from up to 30 distinct visible text entries. If the screen changes, start reading again. |
+| “Show numbers”, “tap zero”, “tap thirty seven”, “tap Search”, “hide numbers” | Selects an accessible control. Ambiguous names require a number. |
+| “Scroll down”, “swipe left” | Moves the page down or the finger left. |
+| “Volume up”, “volume down”, “notifications”, “quick settings” | Adjusts media volume or opens an Android panel. Protected system windows restrict interaction. |
+| “Type Hello Sam”, “append thank you”, “clear field” | Replaces, extends or clears the focused text field. Custom editors may not implement Android text replacement. |
+
+**For longer text**, focus an editable field and say “dictate”. Speak in short phrases. Say “comma”, “period”, “question mark” or “new line” for formatting. Try “delete last word”, “replace red with blue”, “undo”, “clear draft” and “read draft”. Say “literal undo” to enter the word undo. “Finish dictation” reads back the proposed replacement. Say “confirm” to apply it to the same field or “cancel” to discard it. The in-memory draft is limited to 600 characters.
+
+### Editing with the grid
+
+On a timeline or drawing surface, say “show grid”. Nine numbered cells run left to right, top to bottom. Say “zoom five” to subdivide the middle cell. Commands refer to the current grid. Say “show grid” to reset it or “hide grid” to dismiss it.
+
+- “Touch two” taps the top middle cell.
+- “Hold four” long-presses the middle left cell. “Double tap five” taps twice at the center.
+- “Drag seven to nine” moves from the bottom left to the bottom right over about one second.
+- “Pinch out five” spreads two fingers. “Pinch in five” moves them together.
+
+Each gesture requires “confirm” and dismisses the grid after dispatch. If the panel covers a target, say “move”. This is a visual aid for users who can see the screen. An app can ignore or reinterpret gestures. Try a disposable project before working on a real edit.
 
 ## Multi-step tasks
 
 1. Under **Run task** select OpenAI, Gemini or **Compatible / Studio**. Enter a model ID supported by your account and an API key if required. Custom endpoints take a full OpenAI Chat Completions URL. HTTPS is required except on localhost or 127.0.0.1. Redirects are disabled. Keys are encrypted with Android Keystore. Saving **Local commands only** forgets the stored provider key.
 2. Set a limit from 1 to 25. Keep screenshots off initially. Save settings. Start voice and say “task open Maps and find a nearby café” without a pause after “task”, or type the request and select **Run task**. Typed runs use the panel's Type button for confirmations and do not open the microphone.
-3. Skyfall reads the active app's controls and asks for one action at a time. The phone runs the loop. Inference runs wherever your provider is hosted. Opening apps, swiping and navigation can proceed automatically. Each planned tap or edit requires “confirm” or “cancel”. A clarification question accepts a spoken or typed response. Approval expires in 45 seconds and is discarded if the observed screen changes.
+3. Skyfall reads the active app's controls and asks for one action at a time. The phone runs the loop. Inference runs wherever your provider is hosted. Opening apps, swiping and navigation can proceed automatically. Each planned tap or edit requires “confirm” or “cancel”. A clarification question accepts a spoken or typed response. When the planner is waiting for an answer or confirmation, say “change plan” followed by a correction to replace the pending action. Approval expires in 45 seconds, or 90 seconds for long text, and is discarded if the observed screen changes.
 4. Review the last 30 runs under **Task history**. The journal records the provider mode, time, action types, control numbers and outcomes. It omits goals, dictated text, screenshots, credentials and provider replies. Stop the active session before clearing history.
 
-Try “task open my delivery app and find vegetarian restaurants, stop before checkout”. Check the items, address, price and recipient yourself. The planner is instructed to stop before payments, trades or transfers. This is guidance to a model, not a guaranteed transaction filter. Never delegate trading decisions or rely on speech recognition to authorize financial transactions. Direct commands use label heuristics for additional confirmations, which can miss unfamiliar controls. For custom interfaces, use the voice grid and check the result of each action.
+### Guided requests
+
+Say **“order food”** to specify the app, food and quantities, budget, and pickup or delivery instructions. Say **“stock quote”** to choose a market app and instrument. Answer each question separately. Say “go back” to correct the previous answer, “start over” to reset or “cancel” to discard everything. Skyfall collects these answers locally until you say **“start task”** after the readback. Android speech recognition may still use a network service.
+
+For example, try “order food”, then your app name, “two vegetarian burritos without cheese”, “twenty dollars including fees” and “pickup”. After review, say “start task”. Check the ingredients, total and destination yourself. The assistant is instructed to prepare a cart and stop before checkout.
+
+Stock lookup asks the provider for the displayed quote, currency and timestamp. Verify them in the original app. The planner is instructed to avoid trade recommendations, order tickets, payments and transfers. Skyfall also blocks planned taps on recognized transaction labels. Label detection is incomplete and can miss custom or non-English controls. Use direct voice commands for your own decisions. Never share credentials, PINs or one-time codes with a planner.
 
 ### Optional Studio relay
 
@@ -56,4 +91,4 @@ Voice and task settings are separate from the existing portal's remote APIs. Dis
 
 ## Device acceptance checks
 
-On a test phone verify microphone denial, the listening/speaking transition, tile and assistant launches, notification stop, screen-off cleanup and recovery after a recognition error. Use a disposable draft and a non-sensitive app to test label ambiguity, grid accuracy, changed-screen rejection and provider cancellation. Check that a stopped session does not perform a delayed action. Test the actual target app before relying on the assistant for independent use.
+On a test phone verify microphone denial, the listening/speaking transition, tile and assistant launches, notification stop, screen-off cleanup and recovery after a recognition error. Check that “pause” ignores unrelated speech and “Skyfall wake up” resumes. Keep direct SMS and calls off for initial tests. Use a disposable draft and a non-sensitive app to test label ambiguity, grid accuracy, changed-screen rejection and provider cancellation. Check that a stopped session does not perform a delayed action. Test the actual target app before relying on the assistant for independent use.

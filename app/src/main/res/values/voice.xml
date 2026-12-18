@@ -18,8 +18,17 @@
     <string name="voice_task_history">Task history</string>
     <string name="voice_clear_history">Clear history</string>
     <string name="voice_heading">Voice assistant</string>
-    <string name="voice_examples">Say “open Maps”, “read screen” or “tap five”. Start a longer request with “task”.</string>
+    <string name="voice_examples">Try “call Sam”, “dictate” or “show grid”. With an AI provider, say “order food”, “stock quote” or “task” and a request.</string>
     <string name="voice_type">Type</string>
     <string name="voice_send">Send</string>
     <string name="voice_tile">Skyfall Voice</string>
+    <string name="voice_hands_free">Hands-free access</string>
+    <string name="voice_setup_hint">Start voice once to grant microphone access. With the shortcut enabled, ask your phone assistant to open Skyfall Voice, then say “Skyfall wake up”. The microphone stays on in standby. Say “stop” to close.</string>
+    <string name="voice_launcher">Add Skyfall Voice to the launcher</string>
+    <string name="voice_awake">Keep the screen awake during voice sessions</string>
+    <string name="voice_contacts">Recognize saved contact names</string>
+    <string name="voice_calls">Place calls after “confirm call”</string>
+    <string name="voice_messages">Send SMS after “confirm message”</string>
+    <string name="voice_privacy">Calls and SMS use your mobile plan. Skyfall reads recipients and messages aloud. Anyone nearby can speak a confirmation. Leave these off to use the dialer and drafts.</string>
+    <string name="voice_commands">Try “call Sam”, “text Sam saying see you soon”, “dictate”, “read text”, or “show grid” followed by “drag seven to nine”. Say “pause” and “Skyfall wake up” for hands-free standby.</string>
 </resources>

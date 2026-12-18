@@ -29,7 +29,7 @@ internal object Sessions {
     fun stop() { active?.close() }
     fun running() = active != null
 
-    fun launch(context: Context, goal: String?, onStop: () -> Unit) {
+    fun launch(context: Context, goal: String?, standby: Boolean = false, onStop: () -> Unit) {
         val bridge = StateHub.accessibilityService
         if (bridge == null || active != null || context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             onStop()
@@ -46,7 +46,7 @@ internal object Sessions {
                 bridge.unregisterReceiver(receiver)
                 onStop()
             }
-            active?.start(goal)
+            active?.start(goal, standby)
         } catch (e: Exception) {
             if (active != null) stop() else {
                 runCatching { bridge.unregisterReceiver(receiver) }
@@ -79,7 +79,7 @@ class VoiceMicService : Service() {
             startForeground(7523,notification)
             if (!ownsSession) {
                 ownsSession = true
-                Sessions.launch(this,null) { ownsSession = false; stopSelf() }
+                Sessions.launch(this, null, intent?.action == "standby") { ownsSession = false; stopSelf() }
             }
         } catch (e: SecurityException) {
             message("Start voice from the dashboard and allow microphone access.")
@@ -115,6 +115,14 @@ class AssistActivity : VoiceStartActivity() {
     }
 }
 
+/** Opt-in launcher target for Android assistants. No external extras are forwarded. */
+class VoiceLauncherActivity : VoiceStartActivity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        if (intent.action != Intent.ACTION_MAIN || Sessions.running()) finish()
+    }
+}
+
 open class VoiceStartActivity : Activity() {
     private var requested = false
     override fun onResume() {
@@ -133,7 +141,11 @@ open class VoiceStartActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1)
             return
         } else {
-            runCatching { startForegroundService(Intent(this,VoiceMicService::class.java)) }
+            runCatching {
+                val start = Intent(this, VoiceMicService::class.java)
+                if (this is VoiceLauncherActivity) start.action = "standby"
+                startForegroundService(start)
+            }
                 .onSuccess {
                     if (this !is AssistActivity) moveTaskToBack(true)
                 }

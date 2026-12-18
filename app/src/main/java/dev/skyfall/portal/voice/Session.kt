@@ -27,7 +27,17 @@ internal class Session(
     private val grid = VoiceGrid(service)
     private val pill = VoicePill(service, ::input)
     private var muted = false
+    private var standby = false
+    private val recipients = RecipientReview(SystemClock::elapsedRealtime)
+    private var guided: GuidedTask? = null
+    private var draft: Dictation? = null
+    private var draftStamp: String? = null
+    private var pendingGesture: GridGesture? = null
+    private var readingStamp: String? = null
+    private var readingText = false
+    private var page = 0
     private var last = ""
+    private var reviewPrompt = ""
     private var planner: Planner? = null
     private var task: Task? = null
     private var asking = false
@@ -36,15 +46,23 @@ internal class Session(
     @Volatile private var epoch = 0
     private val history = Trajectory(service)
     private val speech = Speech(service, ::input, ::micFailed) {
-        if (!busy) pill.show("Listening  ·  " + if (approval.waiting || asking) last else "Skyfall")
+        if (!busy) pill.show(when {
+            standby -> "Standby  ·  Say Skyfall wake up"
+            guided != null -> "Listening  ·  $last"
+            draft != null -> "Dictating  ·  Say finish dictation"
+            approval.waiting || asking || recipients.waiting -> "Listening  ·  $last"
+            else -> "Listening  ·  Skyfall"
+        })
     }
     private val timeout = Runnable { close() }
 
-    fun start(goal: String?) {
+    fun start(goal: String?, paused: Boolean = false) {
+        standby = paused
         pill.mic(voice,false)
         speech.enable(voice)
         resetTimer()
-        if (goal == null) reply("Skyfall ready. Say help for commands.")
+        if (paused) reply("Say Skyfall wake up to start, or stop to close.")
+        else if (goal == null) reply("Skyfall ready. Say help for commands.")
         else main.postDelayed({ if (!closed && epoch == 0) input("task $goal") },900)
     }
 
@@ -61,6 +79,8 @@ internal class Session(
 
     private fun micFailed(reason: String) {
         if (closed) return
+        reset()
+        history.finish()
         muted = true
         speech.enable(false)
         pill.mic(voice,true)
@@ -69,67 +89,158 @@ internal class Session(
 
     private fun input(raw: String) {
         if (closed) return
+        val phrase = raw.trim().replaceFirst(Regex("^skyfall[, ]+", RegexOption.IGNORE_CASE), "")
+        val command = normalize(phrase)
+        if (command in setOf("stop", "stop listening", "exit", "stop skyfall")) return close()
+        if (standby && command != "toggle mic") {
+            if (isWakePhrase(raw)) {
+                standby = false
+                resetTimer()
+                reply("Ready. Say help for commands.")
+            }
+            return
+        }
         resetTimer()
         if (voice && !muted && !pill.editing) speech.enable(true)
-        val phrase = raw.trim().replaceFirst(Regex("^skyfall +",RegexOption.IGNORE_CASE),"")
-        val command = normalize(phrase)
         when (command) {
-            "stop", "stop listening", "exit", "stop skyfall" -> return close()
             "move" -> return pill.move()
             "keyboard" -> {
                 speech.enable(false)
                 return pill.keyboard()
             }
-            "toggle mic", "mute", "pause" -> {
+            "pause", "standby", "go to sleep" -> {
+                if (!voice || muted) return reply("Start voice to use standby.")
+                standby = true
+                grid.hide()
+                return end("Paused. Microphone still on. Say Skyfall wake up.")
+            }
+            "toggle mic", "mute" -> {
                 if (!voice) return
                 muted = !muted
+                if (muted) {
+                    grid.hide()
+                    reset()
+                    history.finish()
+                }
                 speech.enable(!muted)
-                pill.mic(true,muted)
+                pill.mic(true, muted)
                 pill.show(if (muted) "Muted  ·  tap Resume" else "Listening")
                 return
             }
-            "cancel", "no", "never mind" -> { grid.hide(); return end("Cancelled") }
+            "cancel", "never mind" -> { grid.hide(); return end("Cancelled") }
             "repeat" -> return reply(last)
-            "help" -> return reply("Try open Maps, show numbers, tap five, show grid, zoom five, touch two, hide grid, scroll down, type hello, read screen, home, move, cancel or stop. Say task before an AI request.")
+            "help" -> return reply(when {
+                guided != null -> guided!!.prompt
+                draft != null -> "Say words, new line, comma, undo, delete last word, read draft, finish dictation or cancel."
+                recipients.waiting -> recipients.prompt()
+                approval.waiting -> reviewPrompt
+                else -> "Try open Maps, read screen, tap five, dictate, show grid, or call a contact. Say order food, stock quote, or task before an AI request. Say pause for standby or stop to finish."
+            })
             "" -> return
         }
+        if (command == "no" && !asking && draft == null && guided == null) { grid.hide(); return end("Cancelled") }
         if (busy) return
+        if (recipients.waiting) return answerDelivery(command)
+        guided?.let { guide ->
+            if (phrase.length > 200) return reply("Please give a shorter answer.")
+            val request = guide.answer(phrase) ?: return reply(guide.prompt)
+            guided = null
+            return startTask(request)
+        }
+        draft?.let { buffer ->
+            if (command != "finish dictation") return reply(buffer.edit(phrase))
+            if (buffer.text.isBlank()) return reply("Draft empty. Dictate or cancel.")
+            draft = null
+            return async({ phone.screen() }) { screen ->
+                if (draftStamp != screen.stamp()) return@async end("Text field changed. Cancelled.")
+                review(Step(Op.TYPE, buffer.text), screen, forceApproval = true)
+            }
+        }
+        if (task != null && command.startsWith("change plan ")) {
+            approval.clear()
+            asking = false
+            task?.clarify("Updated instruction: " + phrase.substringAfter(' ').substringAfter(' '))
+            history.add("Request revised")
+            return plan()
+        }
         if (approval.waiting) {
-            if (command != "confirm" && command != "confirm action") return reply("Say confirm or cancel.")
+            if (command != "confirm" && command != "confirm action") return reply(reviewPrompt)
             return async({ phone.screen() }) { screen ->
                 val step = approval.take(screen.stamp())
                 if (step == null) end("Screen changed or approval expired. Cancelled.")
-                else execute(step,screen)
+                else execute(step, screen)
             }
         }
-        if (command == "confirm" || command == "confirm action") return reply("No action is waiting.")
+        if (command.startsWith("confirm")) return reply("No action is waiting.")
         if (asking) {
             asking = false
-            task?.clarification = phrase.take(500)
+            task?.clarify(phrase)
             return plan()
+        }
+        Guide.forCommand(command)?.let { guide ->
+            if (profile.provider() == 0) return reply("Choose an AI provider in Voice settings first.")
+            grid.hide()
+            guided = GuidedTask(guide)
+            return reply(guided!!.prompt)
         }
         val step = Step.local(phrase) ?: return reply("Say help for commands, or say task before a request.")
         when (step.op) {
             Op.GRID -> {
                 runCatching { grid.show() }.onFailure { return reply("Grid unavailable.") }
-                return reply("Grid on. Say zoom or touch and a number from one to nine.")
+                return reply("Grid on. Try zoom five, touch two, hold six, or drag seven to nine.")
             }
             Op.DISMISS -> { grid.hide(); return reply("Grid off.") }
-            Op.ZOOM -> return reply(if (grid.select(step.target!!,true) != null) "Grid ready." else "Say show grid first.")
-            Op.TOUCH -> if (grid.select(step.target!!,false) == null) return reply("Show grid, then choose one to nine.")
+            Op.ZOOM -> return reply(if (grid.select(step.target!!, true) != null) "Grid ready." else "Show grid or choose a larger area.")
+            in gridActions -> if (grid.gesture(step) == null) return reply("Show grid, then choose one to nine.")
             else -> grid.hide()
         }
-        if (step.op == Op.TASK) {
-            if (profile.provider() == 0) return reply("Choose an AI provider in Voice settings first.")
-            task = Task(step.value.take(1500),profile.steps())
-            planner = Planner(profile)
-            history.start(Profile.NAMES[profile.provider()])
-            return plan()
-        }
+        if (step.op == Op.TASK) return startTask(step.value)
         history.start("Local")
-        if (step.op in setOf(Op.READ,Op.TAP,Op.TYPE,Op.SWIPE,Op.TOUCH)) {
-            async({ phone.screen() }) { review(step,it) }
-        } else execute(step,null)
+        when (step.op) {
+            in communicationActions -> async({
+                if (!phone.ready()) throw VoiceProblem("Unlock your phone first.")
+                Communication.prepare(service, step)
+            }) {
+                history.add("Recipient review")
+                reply(recipients.begin(it))
+            }
+            in gridActions, Op.READ, Op.READ_MORE, Op.READ_TEXT, Op.TAP, Op.TYPE, Op.SWIPE,
+            Op.APPEND, Op.CLEAR, Op.DICTATE -> async({ phone.screen() }) { review(step, it) }
+            else -> execute(step, null)
+        }
+    }
+
+    private fun answerDelivery(command: String) {
+        val selected = try {
+            recipients.answer(command)
+        } catch (problem: VoiceProblem) {
+            return end(problem.message.orEmpty())
+        }
+        if (selected == null) return reply(recipients.prompt())
+        history.add("Recipient confirmed")
+        async({
+            if (!phone.ready()) throw VoiceProblem("Phone locked. Cancelled.")
+            try {
+                Communication.dispatch(service, selected)
+            } catch (problem: VoiceProblem) {
+                throw problem
+            } catch (_: Exception) {
+                throw VoiceProblem("Could not verify the request. Check your phone before trying again.")
+            }
+        }) { outcome ->
+            if (selected.direct && !selected.sms) {
+                history.add("Call requested")
+                close() // give the microphone to the call
+            } else end(outcome)
+        }
+    }
+
+    private fun startTask(request: String) {
+        if (profile.provider() == 0) return reply("Choose an AI provider in Voice settings first.")
+        task = Task(request.take(1500), profile.steps())
+        planner = Planner(profile)
+        history.start(Profile.NAMES[profile.provider()])
+        plan()
     }
 
     private fun plan() {
@@ -160,48 +271,73 @@ internal class Session(
         }
     }
 
-    private fun review(step: Step, screen: Screen) {
-        if (step.op == Op.TOUCH) {
-            val cell = grid.select(step.target!!,false) ?: return end("Grid unavailable.")
-            approval.offer(step.copy(value=cell.toString()),screen.stamp())
-            history.add("Grid touch · awaiting confirmation")
-            return reply("Touch cell ${step.target} in ${screen.pkg}. Say confirm or cancel.")
+    private fun review(step: Step, screen: Screen, forceApproval: Boolean = false) {
+        if (step.op in gridActions) {
+            val gesture = grid.gesture(step) ?: return end("Grid unavailable.")
+            pendingGesture = gesture
+            approval.offer(step, screen.stamp())
+            history.add("Grid gesture · awaiting confirmation")
+            reviewPrompt = "${gesture.description(step)} in ${screen.pkg}. Say confirm or cancel."
+            return reply(reviewPrompt)
         }
-        if (step.op == Op.READ) {
-            val text = screen.controls.take(12).joinToString(". ") {
-                "${it.index}, ${it.label().ifBlank { it.category.name.lowercase() }}"
-            }.ifEmpty { screen.lines.take(6).joinToString(". ") }
-            return end(text.ifBlank { "No readable controls." },"Read screen")
+        if (step.op in setOf(Op.READ, Op.READ_MORE, Op.READ_TEXT)) {
+            if (step.op == Op.READ_MORE) {
+                if (readingStamp != screen.stamp()) return end("Screen changed. Say read screen again.")
+                page++
+            } else {
+                readingStamp = screen.stamp()
+                readingText = step.op == Op.READ_TEXT
+                page = 0
+            }
+            val pages = screen.reading(readingText)
+            val content = pages.getOrNull(page) ?: return end(if (page == 0) "Nothing readable." else "End of page.")
+            val hint = if (page < pages.lastIndex) ". Say read more." else ""
+            return end(content + hint, "Read screen")
+        }
+        if (step.op in setOf(Op.DICTATE, Op.APPEND, Op.CLEAR)) {
+            val target = screen.resolve(Step(Op.TYPE))
+            if (step.op == Op.DICTATE) {
+                draft = Dictation()
+                draftStamp = screen.stamp()
+                return reply("Dictating. Say read draft, undo, finish dictation or cancel.")
+            }
+            val value = if (step.op == Op.CLEAR) "" else (target.text.trimEnd() + " " + step.value).trimStart()
+            if (value.length > 700) return end("Text too long for spoken review.")
+            return review(Step(Op.TYPE, value, target.index), screen, forceApproval = true)
         }
         if (step.op == Op.TAP || step.op == Op.TYPE) {
             val target = screen.resolve(step)
             val label = target.label()
-            if (step.review(task != null,label)) {
-                approval.offer(step,screen.stamp())
+            if (task != null && step.isTransaction(label + " " + target.resourceId)) {
+                return end("Stopped before a transaction. Check the details and use a direct voice command to continue.")
+            }
+            if (forceApproval || step.review(task != null, label) || step.isTransaction(target.resourceId)) {
+                approval.offer(step, screen.stamp())
                 history.add("${step.op} #${target.index} · awaiting confirmation")
-                val detail = if (step.op == Op.TYPE) "Replace text with ${step.value}" else "Tap"
-                return reply("$detail on control ${target.index}, $label in ${screen.pkg}. Say confirm or cancel.")
+                val detail = when {
+                    step.op == Op.TAP -> "Tap"
+                    step.value.isEmpty() -> "Clear text"
+                    else -> "Replace text with ${step.value}"
+                }
+                reviewPrompt = "$detail on control ${target.index}, $label in ${screen.pkg}. Say confirm or cancel."
+                return reply(reviewPrompt)
             }
         }
-        execute(step,screen)
+        execute(step, screen)
     }
 
     private fun execute(step: Step, screen: Screen?) {
         val bounds = pill.bounds()
-        val cell = if (step.op == Op.TOUCH) grid.select(step.target!!,false) else null
-        if (step.op == Op.TOUCH && (cell == null || cell.toString() != step.value)) return end("Grid moved. Cancelled.")
+        val gesture = if (step.op in gridActions) grid.gesture(step) else null
+        if (step.op in gridActions && (gesture == null || gesture != pendingGesture)) return end("Grid moved. Cancelled.")
         grid.hide()
         val id = step.target?.let { " #$it" }.orEmpty()
         history.add("${step.op}$id · dispatch")
         pill.show("Running  ·  ${step.op}$id")
-        async({ phone.execute(step,screen,bounds,cell) }) { success ->
+        async({ phone.execute(step,screen,bounds,gesture) }) { success ->
             if (!success) return@async end("Action failed. Check the screen.")
             history.add("${step.op}$id · dispatched")
-            val run = task ?: return@async end(when (step.op) {
-                Op.DIAL -> "Dialer opened. Check the number."
-                Op.MESSAGE -> "Draft opened. Check the recipient and text before sending."
-                else -> "Done."
-            })
+            val run = task ?: return@async end("Done.")
             run.performed.add(step)
             busy = true
             val ticket = epoch
@@ -240,6 +376,12 @@ internal class Session(
         planner?.cancel()
         planner = null
         task = null
+        recipients.clear()
+        draft = null
+        guided = null
+        draftStamp = null
+        pendingGesture = null
+        reviewPrompt = ""
         approval.clear()
         asking = false
         busy = false
@@ -248,7 +390,7 @@ internal class Session(
     fun close() {
         if (closed) return
         closed = true
-        if (busy || approval.waiting || asking) history.add("Stopped")
+        if (busy || approval.waiting || asking || recipients.waiting || draft != null) history.add("Stopped")
         reset()
         main.removeCallbacksAndMessages(null)
         worker.shutdownNow()
