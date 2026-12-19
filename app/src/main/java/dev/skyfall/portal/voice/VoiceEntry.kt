@@ -33,6 +33,7 @@ internal object VoiceShortcut {
             else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         context.packageManager.setComponentEnabledSetting(
             ComponentName(context, VoiceLauncherActivity::class.java), state, PackageManager.DONT_KILL_APP)
+        if (!enabled) RestartPractice.save(context, null)
     }
 }
 

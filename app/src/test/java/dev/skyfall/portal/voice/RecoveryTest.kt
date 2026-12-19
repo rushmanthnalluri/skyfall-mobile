@@ -43,6 +43,7 @@ class RecoveryTest {
             addIntentFilterForService(recognition, IntentFilter(RecognitionService.SERVICE_INTERFACE))
         }
         Profile.prefs(app).edit().putBoolean("configured", true).apply()
+        RestartPractice.save(app, null)
         VoiceShortcut.set(app, true)
         val bridge = Robolectric.buildService(SkyfallAccessibilityService::class.java).create()
         StateHub.accessibilityService = bridge.get()
@@ -76,6 +77,56 @@ class RecoveryTest {
             main.idleFor(Duration.ofSeconds(6))
             speak("Skyfall wake up")
         }
+    }
+
+    @Test fun mutePracticeRecordsResultOnlyAfterShortcutAndSpokenWake() = withVoice { app ->
+        val launch = Intent(app, VoiceLauncherActivity::class.java).setAction(Intent.ACTION_MAIN)
+        speak("no touch used")
+        assertNull(RestartPractice.result(app))
+        speak("practice restart")
+        speak("no touch used")
+        assertNull(RestartPractice.result(app))
+        speak("practice restart")
+        speak("mute")
+        assertTrue(shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).isDestroyed)
+        Robolectric.buildActivity(VoiceLauncherActivity::class.java, launch).setup()
+        main.idleFor(Duration.ofSeconds(6))
+        speak("no touch used")
+        assertNull(RestartPractice.result(app))
+        speak("Skyfall wake up")
+        assertNull(RestartPractice.result(app))
+        speak("no touch used")
+        assertEquals(RestartPractice.Result.NO_TOUCH_REPORTED, RestartPractice.result(app))
+
+        speak("practice restart")
+        assertNull(RestartPractice.result(app))
+        speak("mute")
+        Robolectric.buildActivity(VoiceLauncherActivity::class.java, launch).setup()
+        main.idleFor(Duration.ofSeconds(6))
+        speak("Skyfall wake up")
+        speak("I used help")
+        assertEquals(RestartPractice.Result.HELP_USED, RestartPractice.result(app))
+        VoiceShortcut.set(app, false)
+        assertNull(RestartPractice.result(app))
+    }
+
+    @Test fun interruptedPracticeCannotBeCompletedByARegularWake() = withVoice { app ->
+        speak("practice restart")
+        speak("pause")
+        speak("Skyfall wake up")
+        speak("no touch used")
+        assertNull(RestartPractice.result(app))
+        speak("practice restart")
+        speak("mute")
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        main.idle()
+        assertFalse(Sessions.running())
+        Sessions.launch(app, null, standby = true) {}
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        main.idleFor(Duration.ofSeconds(6))
+        speak("Skyfall wake up")
+        speak("no touch used")
+        assertNull(RestartPractice.result(app))
     }
 
     @Test fun shortcutReopensMutedSessionInStandbyAndScreenOffClosesIt() = withVoice { app ->

@@ -10,6 +10,7 @@ import dev.skyfall.portal.R
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.voice.VoiceShortcut
+import dev.skyfall.portal.voice.RestartPractice
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -36,9 +37,17 @@ class WelcomeTest {
         assertFalse(ServerLifecycleManager.isHttpRunning())
         assertFalse(ServerLifecycleManager.isWsRunning())
         val shortcut = home.findViewById<CompoundButton>(R.id.shortcut)
+        val status = home.findViewById<TextView>(R.id.restartStatus)
+        assertTrue(status.text.contains("not done"))
         shortcut.performClick()
         assertTrue(VoiceShortcut.enabled(home))
+        assertTrue(status.text.contains("practice restart"))
+        RestartPractice.save(home, RestartPractice.Result.HELP_USED)
+        assertTrue(status.text.contains("needing help"))
+        RestartPractice.save(home, RestartPractice.Result.NO_TOUCH_REPORTED)
+        assertTrue(status.text.contains("You reported"))
         shortcut.performClick()
+        assertTrue(status.text.contains("not done"))
         assertFalse(VoiceShortcut.enabled(home))
         home.finish()
     }

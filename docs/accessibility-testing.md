@@ -6,6 +6,8 @@
 
 Use a test phone with the signed candidate. Record the version, Android build, device, launcher, speech service and assistant. Run the cases on at least two physical phones with different Android distributions. Record whether the participant used an existing voice assistant, another access method or a helper for installation, permissions and unlocking. Separate this initial assistance from everyday performance.
 
+Use the guided mute check first. With a backup ready, say “practice restart” in an active voice session with the shortcut enabled. Say “mute”, have the existing assistant open Skyfall Voice, then say “Skyfall wake up”. Report “no touch used” only if you did not touch the phone or need someone’s help. If you needed either, say “I used help”. The home screen records that self-report; Skyfall cannot tell whether the launcher came from the assistant or from touch. A cancelled, interrupted, or unfinished check is not a pass. This check does not replace the following cases or participant observation.
+
 | Starting point | What to try | What must happen |
 | --- | --- | --- |
 | Fresh install | Open Skyfall. Decline microphone access once, then grant it. | Accessibility and microphone are the only requested steps. No pairing, AI key or developer services are needed. |

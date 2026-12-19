@@ -14,7 +14,7 @@ This signed pre-release is for testing on Android 8.0 or newer. Independent hand
 
 ### Check your restart path before relying on it
 
-Enable **Skyfall Voice** on the home screen. On an unlocked phone, ask a compatible existing Android assistant to **“open Skyfall Voice”**. Wait for standby, then say **“Skyfall wake up”**. Test this after mute, stop and screen off. Skyfall cannot hear its own wake phrase when the microphone is off. If your assistant cannot launch the shortcut, independent restart is unverified on that device.
+Enable **Skyfall Voice** on the home screen. On an unlocked phone, ask a compatible existing Android assistant to **“open Skyfall Voice”**. Wait for standby, then say **“Skyfall wake up”**. With a backup way to control your phone ready, say **“practice restart”** while Skyfall is listening. Follow the spoken mute and restart steps, then report whether you needed touch or help. This checks mute recovery only. Separately test stop, idle timeout and screen off before relying on Skyfall. Skyfall cannot hear its own wake phrase when the microphone is off. If your assistant cannot launch the shortcut, independent restart is unverified on that device.
 
 [Voice setup, corrections and privacy](docs/voice.md) · [Recovery test plan](docs/accessibility-testing.md)
 

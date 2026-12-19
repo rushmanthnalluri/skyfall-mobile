@@ -2,6 +2,7 @@ package dev.skyfall.portal.ui
 
 import android.Manifest
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -19,6 +20,7 @@ import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.databinding.ActivityWelcomeBinding
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.voice.Profile
+import dev.skyfall.portal.voice.RestartPractice
 import dev.skyfall.portal.voice.Sessions
 import dev.skyfall.portal.voice.VoiceActivity
 import dev.skyfall.portal.voice.VoiceShortcut
@@ -27,6 +29,9 @@ import dev.skyfall.portal.voice.VoiceStartActivity
 /** The first voice session needs only Accessibility and microphone access. */
 class MainActivity : AppCompatActivity() {
     private lateinit var ui: ActivityWelcomeBinding
+    private val restartListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == RestartPractice.RESULT_KEY) refreshRestartStatus()
+    }
     private val micGranted get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
     private val micSettings get() = !micGranted && Profile.prefs(this).getBoolean("micDenied", false) &&
@@ -60,7 +65,10 @@ class MainActivity : AppCompatActivity() {
                 refresh()
             } else advance()
         }
-        ui.shortcut.setOnClickListener { VoiceShortcut.set(this, ui.shortcut.isChecked) }
+        ui.shortcut.setOnClickListener {
+            VoiceShortcut.set(this, ui.shortcut.isChecked)
+            refresh()
+        }
         ui.options.setOnClickListener { startActivity(Intent(this, VoiceActivity::class.java)) }
         ui.developer.setOnClickListener {
             if (ConfigStore.developerMode) openDeveloper() else AlertDialog.Builder(this)
@@ -101,13 +109,35 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, VoiceStartActivity::class.java))
     }
 
+    override fun onStart() {
+        super.onStart()
+        Profile.prefs(this).registerOnSharedPreferenceChangeListener(restartListener)
+    }
+
+    override fun onStop() {
+        Profile.prefs(this).unregisterOnSharedPreferenceChangeListener(restartListener)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         refresh()
     }
 
+    private fun refreshRestartStatus() {
+        ui.restartStatus.setText(when {
+            !VoiceShortcut.enabled(this) -> R.string.home_restart_off
+            else -> when (RestartPractice.result(this)) {
+                RestartPractice.Result.NO_TOUCH_REPORTED -> R.string.home_restart_reported
+                RestartPractice.Result.HELP_USED -> R.string.home_restart_assisted
+                null -> R.string.home_restart_pending
+            }
+        })
+    }
+
     private fun refresh() {
         ui.shortcut.isChecked = VoiceShortcut.enabled(this)
+        refreshRestartStatus()
         ui.developer.setText(if (ConfigStore.developerMode) R.string.developer_active else R.string.developer_open)
         ui.tryVoice.setText(when {
             Sessions.running() -> R.string.home_stop
