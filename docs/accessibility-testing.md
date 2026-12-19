@@ -1,6 +1,6 @@
 # Can someone start, use and recover Skyfall without touching the phone?
 
-**Status — pending physical-device and participant testing. Keep the release in draft.** Simulated Android tests exercise state changes. They cannot establish how a phone assistant resolves a launcher shortcut, whether the OS releases its microphone or how speech recognition works for a particular speaker.
+**RC1 is available for testing. Physical-device and participant testing is still pending before a stable release.** Simulated Android tests exercise state changes. They cannot establish how a phone assistant resolves a launcher shortcut, whether the OS releases its microphone or how speech recognition works for a particular speaker.
 
 ## Sprint 1 — Establish an independent restart path
 
@@ -36,7 +36,7 @@ Use one row per participant, device, case and attempt. Record **independent**, *
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | | | | | |
 
-**Release gate** — For every participant on each claimed supported setup, require two consecutive independent completions of each everyday and recovery case. Track setup and unlocking limitations separately and disclose them. Any stranded participant, unintended action or untested required case blocks sign-off. Fix the issue and repeat the affected cases. A group average cannot override a blocked result. Do not publish until the release owner reviews this evidence.
+**Stable release criteria** — For every participant on each claimed supported setup, require two consecutive independent completions of each everyday and recovery case. Track setup and unlocking limitations separately and disclose them. Any stranded participant, unintended action or untested required case blocks sign-off. Fix the issue and repeat the affected cases. A group average cannot override a blocked result. Review this evidence before promoting a candidate to a stable release.
 
 ## Preparing a test build
 
@@ -47,4 +47,4 @@ Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Keep the test keystore, c
 ./scripts/sign-test-apk.sh
 ```
 
-The script verifies the signature and writes the APK and SHA-256 checksum to `dist/`. Attach those two files to a **draft** release. The test identity is distinct from a development debug certificate. Android will refuse an in-place update from a differently signed installation with the same package name. Use a separate test device to avoid losing existing app data.
+The script verifies the signature and writes the APK and SHA-256 checksum to `dist/`. Attach those two files to a draft and verify both checksums before publishing a testing pre-release. The test identity is distinct from a development debug certificate. Android will refuse an in-place update from a differently signed installation with the same package name. Use a separate test device to avoid losing existing app data.

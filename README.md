@@ -4,7 +4,9 @@ Use your Android phone by voice. Open an app, hear its controls, choose a number
 
 ## Try voice control
 
-**Testing status** — A signed test build is being evaluated. There is no public release yet. When published, the installer will be on [GitHub Releases](https://github.com/rushmanthnalluri/skyfall-mobile/releases). Testers with the signed APK can install it on an Android 8.0 or newer test phone. Check the supplied SHA-256 checksum and only use builds from a trusted source.
+[**Download Skyfall 1.1.0 RC1 for Android**](https://github.com/rushmanthnalluri/skyfall-mobile/releases/download/v1.1.0-rc.1/Skyfall-1.1.0-rc.1-test.apk) · [Release notes](https://github.com/rushmanthnalluri/skyfall-mobile/releases/tag/v1.1.0-rc.1) · [SHA-256 checksum](https://github.com/rushmanthnalluri/skyfall-mobile/releases/download/v1.1.0-rc.1/Skyfall-1.1.0-rc.1-test.apk.sha256)
+
+This signed pre-release is for testing on Android 8.0 or newer. Independent hands-free recovery is still being evaluated. Keep a backup way to control your phone. If an earlier installation uses a different signing certificate, use a separate test device to avoid losing app data.
 
 1. On the first screen, allow **Skyfall Portal Bridge** in Android Accessibility so Skyfall can read and operate controls. Return to Skyfall and allow the microphone. Setup, security prompts and unlocking may require another accessible input or help.
 2. When Skyfall is listening, say **“Open Clock”**, then **“Read screen”**. Listen for a safe control such as a Timer tab. Say **“Tap”** followed by the number you heard. Numbers vary by device.
