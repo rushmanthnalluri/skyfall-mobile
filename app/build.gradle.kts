@@ -15,6 +15,7 @@ android {
         versionCode = (project.findProperty("skyfall.versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("skyfall.versionName") as String?) ?: "1.0.0"
 
+        buildConfigField("boolean", "VOICE_ONLY", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val updateFeedUrl =
@@ -39,6 +40,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("voiceRelease") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".voice"
+            isDebuggable = false
+            signingConfig = null
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "VOICE_ONLY", "true")
         }
     }
 

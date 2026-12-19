@@ -44,4 +44,7 @@
     <string name="home_mic_denied">Voice needs microphone access. In Permissions, select Microphone and allow it while using the app.</string>
     <string name="home_service">Install or enable Android speech recognition before starting voice.</string>
     <string name="voice_return">Mic off. Use Resume or ask your assistant to open Skyfall Voice.</string>
+    <string name="home_access_blocked">Permission blocked?</string>
+    <string name="home_access_blocked_help">Skyfall cannot grant itself Accessibility access. Keep Play Protect on. If the app was blocked during installation or still shows a warning, do not enable Accessibility for that build. Use a trusted build and a backup way to control your phone during setup.</string>
+    <string name="home_access_open_failed">Could not open Accessibility settings. Open your phone settings and find Accessibility.</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.R
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.databinding.ActivityVoiceBinding
@@ -92,6 +93,11 @@ class VoiceActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         ui = ActivityVoiceBinding.inflate(layoutInflater)
         setContentView(ui.root)
+        if (BuildConfig.VOICE_ONLY) {
+            ui.providerSection.isVisible = false
+            ui.voiceCalls.isVisible = false
+            ui.voiceMessages.isVisible = false
+        }
         setupHandsFree()
         setupSpeechPreferences()
         ViewCompat.setOnApplyWindowInsetsListener(ui.root) { view, insets ->
@@ -123,7 +129,10 @@ class VoiceActivity : AppCompatActivity() {
                 options()
             }
         }
-        ui.bridge.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        ui.bridge.setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .onFailure { message(getString(R.string.home_access_open_failed)) }
+        }
         ui.assistant.setOnClickListener {
             runCatching {
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
@@ -144,7 +153,10 @@ class VoiceActivity : AppCompatActivity() {
             if (Sessions.running()) {
                 Sessions.stop()
                 refresh()
-            } else if (save()) {
+            } else if (BuildConfig.VOICE_ONLY || save()) {
+                if (StateHub.isAccessibilityReady() && BuildConfig.VOICE_ONLY) {
+                    Profile.prefs(this).edit { putBoolean("configured", true) }
+                }
                 startActivity(Intent(this,VoiceStartActivity::class.java))
             }
         }

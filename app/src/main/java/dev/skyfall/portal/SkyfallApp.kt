@@ -18,6 +18,7 @@ class SkyfallApp : Application() {
         super.onCreate()
         instance = this
         ConfigStore.init(this)
+        if (BuildConfig.VOICE_ONLY) return
         createNotificationChannels()
         TriggerEngine.init(this)
         DeviceEventBus.registerListener(TriggerEngine.eventListener)

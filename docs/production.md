@@ -1,0 +1,13 @@
+# Skyfall Hands-Free release checklist
+
+This edition is intended for people with motor disabilities who cannot rely on touch. Keep the standalone developer APK and its companion tools separate from user testing.
+
+1. Build with `./gradlew :app:assembleVoiceRelease`. This produces an **unsigned** APK in `app/build/outputs/apk/voiceRelease/`; the developer build keeps its existing application ID and behavior.
+2. Run `python3 scripts/verify_voice_release.py /path/to/the-voice-apk.apk` with the Android SDK command-line tools installed. Then verify the same permission and component contract on the final signed APK. This checks the packaged manifest and Accessibility metadata, not just source declarations.
+3. Use a trusted internal distribution path. For Play testing, submit an accurate Accessibility declaration, explain why the service is needed for users with motor disabilities and provide a demo. Do not represent Play review as complete until approved. Keep Play Protect on. If Android flags a build, record the exact warning, build source and version; do not instruct testers to disable protections. [Play Accessibility policy](https://support.google.com/googleplay/android-developer/answer/10964491)
+4. Test on physical devices before making independent-use claims. From a fresh install, test denial and recovery for Accessibility and the microphone, then run the [hands-free test plan](accessibility-testing.md). Verify quick settings and the voice shortcut on each device. Check that calls open a dialer and that an unsent message does not send on its own. Keep an alternative way to control the phone ready. No source or CI check establishes that a given phone, launcher, language model or speech service will work without touch.
+5. Publish the exact signed artifact and a checksum only after these checks and any required review. Existing developer RC APKs do not contain this edition, and an APK signed with a different key cannot be used as an in-place update to the same application ID.
+
+### Network and data boundaries
+
+The APK omits the app internet permission and the developer HTTP, WebSocket, reverse-uplink, screen capture, SMS gateway, file bridge and package-install entry points. The standard Android speech service is separate and may process audio online; verified on-device-only recognition can be selected on supported devices. Recoverable text drafts are opt-in and stay in encrypted, app-private storage excluded from backup. The edition can present the dialer or a messaging draft, but it cannot call or send SMS directly. Contact-name lookup requires separate opt-in and Android permission.

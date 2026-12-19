@@ -2,6 +2,7 @@ package dev.skyfall.portal.service
 
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
+import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.voice.Sessions
@@ -21,6 +22,7 @@ class SkyfallAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         ConfigStore.init(this)
         StateHub.accessibilityService = this
+        if (BuildConfig.VOICE_ONLY) return
 
         val mgr = ElementOverlayManager(this, useAccessibilityOverlayType = true)
         overlay = mgr
@@ -48,7 +50,7 @@ class SkyfallAccessibilityService : AccessibilityService() {
                 StateHub.currentForegroundActivity = cls
             }
         }
-        if (ConfigStore.overlayEnabled) {
+        if (!BuildConfig.VOICE_ONLY && ConfigStore.overlayEnabled) {
             StateHub.refreshOverlay(this)
         }
     }
@@ -65,7 +67,7 @@ class SkyfallAccessibilityService : AccessibilityService() {
             StateHub.accessibilityService = null
             StateHub.overlayManager = null
         }
-        ServerLifecycleManager.syncLocalServers(this)
+        if (!BuildConfig.VOICE_ONLY) ServerLifecycleManager.syncLocalServers(this)
         super.onDestroy()
     }
 }

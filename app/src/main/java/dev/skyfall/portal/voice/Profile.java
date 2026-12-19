@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import dev.skyfall.portal.BuildConfig;
 import java.net.URI;
 import java.security.KeyStore;
 import javax.crypto.Cipher;
@@ -21,12 +22,16 @@ public record Profile(int provider, String model, String endpoint, String key, i
     }
 
     static Profile load(Context c) throws Exception {
+        if (BuildConfig.VOICE_ONLY) return new Profile(0, "", "", "", 8, false);
         SharedPreferences p = prefs(c);
         String secret = p.getString("key","");
         return new Profile(p.getInt("provider",0),p.getString("model",""),p.getString("endpoint",""),
             secret.isEmpty() ? "" : decrypt(secret),p.getInt("steps",8),p.getBoolean("vision",false));
     }
     void save(Context c) throws Exception {
+        if (BuildConfig.VOICE_ONLY && (provider != 0 || !key.isEmpty() || vision)) {
+            throw new IllegalArgumentException("AI tasks are not available in this edition.");
+        }
         if (steps<1 || steps>25) throw new IllegalArgumentException("Use 1 to 25 steps.");
         if (provider!=0) {
             if (!model.matches("[a-zA-Z0-9._:/-]{1,150}")) throw new IllegalArgumentException("Enter a model ID.");

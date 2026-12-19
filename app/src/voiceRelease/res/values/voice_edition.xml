@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Skyfall Hands-Free</string>
+    <string name="accessibility_service_label">Skyfall Voice Control</string>
+    <string name="accessibility_service_description">Hands-free access for people with motor disabilities. Reads visible controls and acts on your spoken instructions.</string>
+    <string name="voice_options">Voice settings</string>
+    <string name="home_access_help">Skyfall Voice Control can read visible text and perform taps, swipes and text changes you request. This may include private information. Enable Skyfall Voice Control in Android Accessibility, then come back. If Android denies access, keep Play Protect enabled and check where you got the app.</string>
+    <string name="voice_title">Voice settings</string>
+    <string name="voice_audio_disclosure">Voice uses Android speech services, which may send audio to their provider. Say “help” for examples or “stop” to close. After mute or stop, use the Skyfall Voice shortcut to restart.</string>
+    <string name="voice_privacy">Skyfall opens the phone dialer or an unsent message draft for your review. It does not place calls or send messages itself.</string>
+</resources>

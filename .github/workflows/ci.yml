@@ -29,8 +29,13 @@ jobs:
         run: ./gradlew testDebugUnitTest
       - name: Run Android Lint
         run: ./gradlew lintDebug
-      - name: Assemble Debug APK
-        run: ./gradlew assembleDebug
+      - name: Assemble development and voice-only APKs
+        run: ./gradlew assembleDebug assembleVoiceRelease
+      - name: Verify actual voice-only APK permissions and components
+        run: |
+          mapfile -t apks < <(find app/build/outputs/apk/voiceRelease -maxdepth 1 -name '*.apk')
+          [[ ${#apks[@]} -eq 1 ]]
+          python3 scripts/verify_voice_release.py "${apks[0]}"
       - uses: actions/upload-artifact@v4
         with:
           name: skyfall-portal-debug

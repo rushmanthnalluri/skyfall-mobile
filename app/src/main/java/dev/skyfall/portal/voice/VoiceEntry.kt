@@ -20,6 +20,7 @@ import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.R
 import dev.skyfall.portal.core.StateHub
 
@@ -47,6 +48,10 @@ internal object Sessions {
     fun recover() = active?.recover() == true
 
     fun launch(context: Context, goal: String?, standby: Boolean = false, onStop: () -> Unit) {
+        if (BuildConfig.VOICE_ONLY && goal != null) {
+            onStop()
+            return
+        }
         val bridge = StateHub.accessibilityService
         if (bridge == null || active != null || context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             onStop()
@@ -156,7 +161,7 @@ open class VoiceStartActivity : Activity() {
         } else if (!StateHub.isAccessibilityReady() || !Profile.prefs(this).getBoolean("configured",false)) {
             startActivity(Intent(this, dev.skyfall.portal.ui.MainActivity::class.java))
         } else if (!speech.canStart(this)) {
-            message(speech.unavailableMessage() + " Typed tasks remain available.")
+            message(speech.unavailableMessage() + if (BuildConfig.VOICE_ONLY) "" else " Typed tasks remain available.")
         } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requested = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1)
@@ -181,7 +186,8 @@ open class VoiceStartActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code,permissions,results)
         if (results.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
-            message("Voice needs microphone access. You can still type a task.")
+            message(if (BuildConfig.VOICE_ONLY) "Voice needs microphone access."
+                else "Voice needs microphone access. You can still type a task.")
             finish()
         } else {
             requested = false

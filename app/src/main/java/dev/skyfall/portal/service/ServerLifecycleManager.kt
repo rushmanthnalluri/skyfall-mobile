@@ -1,6 +1,7 @@
 package dev.skyfall.portal.service
 
 import android.content.Context
+import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.transport.LocalHttpServer
@@ -17,6 +18,7 @@ object ServerLifecycleManager {
 
     @Synchronized
     fun syncLocalServers(context: Context) {
+        if (BuildConfig.VOICE_ONLY) return
         val shouldHostServers = StateHub.isAccessibilityReady() || ConfigStore.noAccessibilityMode
 
         if (ConfigStore.noAccessibilityMode && !StateHub.isAccessibilityReady() &&

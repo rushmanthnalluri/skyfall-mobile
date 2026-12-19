@@ -2,7 +2,13 @@
 
 Use your Android phone by voice. Open an app, hear its controls, choose a number and dictate or correct a message. Basic commands work without an AI account. **Android speech recognition may send audio online**, even with AI tasks off.
 
-## Try voice control
+## Voice-only production build
+
+Build **Skyfall Hands-Free** with `./gradlew :app:assembleVoiceRelease`. It installs separately from the developer app (`dev.skyfall.portal.voice`) and does not migrate its data. It keeps voice navigation, dictation, encrypted local draft recovery and optional saved-contact lookup. Calls open the dialer and messages open an unsent draft. The voice-only APK does not request app internet access, direct call or SMS permissions, location or storage permissions, or package installation. It does not expose developer APIs, screen capture, remote controls or AI tasks. Android’s standard speech service can still process audio online.
+
+[Build verification, distribution and hands-free test checklist](docs/production.md)
+
+## Try the older developer preview
 
 [**Download Skyfall 1.1.0 RC1 for Android**](https://github.com/rushmanthnalluri/skyfall-mobile/releases/download/v1.1.0-rc.1/Skyfall-1.1.0-rc.1-test.apk) · [Release notes](https://github.com/rushmanthnalluri/skyfall-mobile/releases/tag/v1.1.0-rc.1) · [SHA-256 checksum](https://github.com/rushmanthnalluri/skyfall-mobile/releases/download/v1.1.0-rc.1/Skyfall-1.1.0-rc.1-test.apk.sha256)
 

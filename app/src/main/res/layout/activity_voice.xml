@@ -95,7 +95,7 @@
                 android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
                 android:textColor="@color/skyfall_text_secondary"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        <LinearLayout android:id="@+id/provider_section" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:layout_marginTop="12dp" android:padding="16dp"
             android:background="@drawable/bg_skyfall_card">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"

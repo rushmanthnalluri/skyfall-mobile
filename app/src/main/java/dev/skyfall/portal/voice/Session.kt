@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.service.SkyfallAccessibilityService
 import dev.skyfall.portal.streaming.ScreenshotProvider
 import org.json.JSONArray
@@ -261,7 +262,9 @@ internal class Session(
                 draft != null -> "Say read draft, change the second sentence to new words, save this for later, or finish dictation."
                 recipients.waiting -> recipients.prompt()
                 approval.waiting -> reviewPrompt
-                else -> "Try open Maps, read screen, tap five, dictate, show grid, or call a contact. Say order food, stock quote, or task before an AI request. Say pause for standby or stop to finish. Say what can I do here for suggestions. For recovery, say practice restart, practice restart stop, practice restart idle, practice restart screen off, or practice restart microphone."
+                else -> "Try open Maps, read screen, tap five, dictate, show grid, or call a contact. " +
+                    (if (BuildConfig.VOICE_ONLY) "" else "Say order food, stock quote, or task before an AI request. ") +
+                    "Say pause for standby or stop to finish. Say what can I do here for suggestions. For recovery, say practice restart, practice restart stop, practice restart idle, practice restart screen off, or practice restart microphone."
             })
             "" -> return
         }
@@ -364,6 +367,7 @@ internal class Session(
             return plan()
         }
         Guide.forCommand(command)?.let { guide ->
+            if (BuildConfig.VOICE_ONLY) return reply("AI tasks are not available in this edition. Say help for voice commands.")
             if (profile.provider() == 0) return reply("Choose an AI provider in Voice settings first.")
             grid.hide()
             guided = GuidedTask(guide)
@@ -442,6 +446,7 @@ internal class Session(
     }
 
     private fun startTask(request: String) {
+        if (BuildConfig.VOICE_ONLY) return reply("AI tasks are not available in this edition. Say help for voice commands.")
         if (profile.provider() == 0) return reply("Choose an AI provider in Voice settings first.")
         task = Task(request.take(1500), profile.steps())
         planner = Planner(profile)

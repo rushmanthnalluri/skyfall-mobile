@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import dev.skyfall.portal.BuildConfig
 import dev.skyfall.portal.R
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.StateHub
@@ -71,7 +72,8 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
         ui.options.setOnClickListener { startActivity(Intent(this, VoiceActivity::class.java)) }
-        ui.developer.setOnClickListener {
+        ui.developer.isVisible = !BuildConfig.VOICE_ONLY
+        if (!BuildConfig.VOICE_ONLY) ui.developer.setOnClickListener {
             if (ConfigStore.developerMode) openDeveloper() else AlertDialog.Builder(this)
                 .setTitle(R.string.developer_open).setMessage(R.string.developer_explain)
                 .setNegativeButton(android.R.string.cancel, null)
@@ -90,16 +92,29 @@ class MainActivity : AppCompatActivity() {
         when {
             !StateHub.isAccessibilityReady() -> AlertDialog.Builder(this)
                 .setTitle(R.string.home_access_title).setMessage(R.string.home_access_help)
+                .setNeutralButton(R.string.home_access_blocked) { _, _ ->
+                    AlertDialog.Builder(this).setTitle(R.string.home_access_blocked)
+                        .setMessage(R.string.home_access_blocked_help)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.home_open_access) { _, _ ->
-                    accessibility.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    runCatching { accessibility.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure {
+                            ui.setupHelp.setText(R.string.home_access_open_failed)
+                            ui.setupHelp.isVisible = true
+                        }
                 }.show()
             !speech.canStart(this) -> {
                 ui.setupHelp.text = speech.unavailableMessage()
                 ui.setupHelp.isVisible = true
             }
-            micSettings -> appSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:$packageName")))
+            micSettings -> runCatching { appSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName"))) }.onFailure {
+                ui.setupHelp.setText(R.string.home_mic_denied)
+                ui.setupHelp.isVisible = true
+            }
             !micGranted -> permission.launch(Manifest.permission.RECORD_AUDIO)
             else -> begin()
         }
@@ -168,7 +183,14 @@ class MainActivity : AppCompatActivity() {
             !micGranted -> R.string.home_mic
             else -> R.string.home_start
         })
-        ui.setupHelp.isVisible = !micGranted && Profile.prefs(this).getBoolean("micDenied", false)
-        ui.setupHelp.setText(R.string.home_mic_denied)
+        val speech = SpeechPreferences.load(this)
+        val guidance = when {
+            Sessions.running() -> null
+            StateHub.isAccessibilityReady() && !speech.canStart(this) -> speech.unavailableMessage()
+            !micGranted && Profile.prefs(this).getBoolean("micDenied", false) -> getString(R.string.home_mic_denied)
+            else -> null
+        }
+        ui.setupHelp.text = guidance.orEmpty()
+        ui.setupHelp.isVisible = guidance != null
     }
 }
