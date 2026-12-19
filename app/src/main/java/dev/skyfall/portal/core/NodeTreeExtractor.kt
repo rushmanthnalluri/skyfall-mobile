@@ -47,6 +47,7 @@ class NodeTreeExtractor(
 
             val children = mutableListOf<UiNodeElement>()
             for (i in 0 until node.childCount) {
+                if (!guard.canReadChild()) break
                 val child = node.getChild(i) ?: continue
                 visit(child, depth + 1)?.let { children.add(it) }
             }

@@ -92,8 +92,8 @@ internal class Phone(val service: SkyfallAccessibilityService) {
         return Screen(pkg, root.windowId, tree.interactiveElements.filter { it.packageName == pkg }, lines.toList())
     }
 
-    fun execute(step: Step, screen: Screen?, pill: Rect, gesture: GridGesture?): Boolean {
-        if (!ready()) return false
+    fun execute(step: Step, screen: Screen?, pill: Rect, gesture: GridGesture?, stillCurrent: () -> Boolean): Boolean {
+        if (!stillCurrent() || !ready()) return false
         if (screen != null && service.rootInActiveWindow?.windowId != screen.window) return false
         return when (step.op) {
             Op.HOME -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
@@ -128,6 +128,8 @@ internal class Phone(val service: SkyfallAccessibilityService) {
                     }
                     target.bounds
                 }
+                if (!stillCurrent() || !ready() || (screen != null &&
+                    service.rootInActiveWindow?.windowId != screen.window)) return false
                 val x = b.centerX.toFloat()
                 val y = b.centerY.toFloat()
                 if (pill.contains(b.centerX, b.centerY)) throw VoiceProblem("Say move to shift the panel, then retry.")
@@ -151,6 +153,7 @@ internal class Phone(val service: SkyfallAccessibilityService) {
                 if (field.isPassword || !field.isEditable || field.packageName?.toString() != screen.pkg ||
                     !rect.contains(target.bounds.centerX,target.bounds.centerY) ||
                     field.text?.toString().orEmpty() != target.text) return false
+                if (!stillCurrent() || !ready()) return false
                 field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.value)
                 })
@@ -162,6 +165,7 @@ internal class Phone(val service: SkyfallAccessibilityService) {
                 val x = width*(.5f-dx)
                 val y = height*(.5f-dy)
                 if (pill.contains(x.toInt(),y.toInt())) throw VoiceProblem("Say move, then retry.")
+                if (!stillCurrent() || !ready()) return false
                 GestureController.swipe(service,x,y,width*(.5f+dx),height*(.5f+dy))
             }
             else -> false

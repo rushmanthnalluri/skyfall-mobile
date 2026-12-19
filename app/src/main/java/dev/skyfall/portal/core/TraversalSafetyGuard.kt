@@ -11,10 +11,12 @@ class TraversalSafetyGuard(
     private val maxDepth: Int = DEFAULT_MAX_DEPTH,
     private val maxVisits: Int = DEFAULT_MAX_VISITS,
     private val maxDurationMs: Long = DEFAULT_MAX_DURATION_MS,
-    private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val maxChildReads: Int = DEFAULT_MAX_VISITS * 2,
 ) {
     private val startMs: Long = clockMs()
     private val visited: MutableSet<Any> = Collections.newSetFromMap(IdentityHashMap())
+    private var childReads = 0
     var visitCount: Int = 0
         private set
     var truncated: Boolean = false
@@ -27,6 +29,26 @@ class TraversalSafetyGuard(
             markTruncated("max_depth_exceeded")
             return false
         }
+        if (!hasBudget()) return false
+        if (!visited.add(nodeToken)) {
+            return false
+        }
+        visitCount++
+        return true
+    }
+
+    fun canReadChild(): Boolean {
+        if (!hasBudget()) return false
+        if (childReads >= maxChildReads) {
+            markTruncated("max_child_reads_exceeded")
+            return false
+        }
+        childReads++
+        return true
+    }
+
+    private fun hasBudget(): Boolean {
+        if (truncated) return false
         if (visitCount >= maxVisits) {
             markTruncated("max_visits_exceeded")
             return false
@@ -35,10 +57,6 @@ class TraversalSafetyGuard(
             markTruncated("timeout_exceeded")
             return false
         }
-        if (!visited.add(nodeToken)) {
-            return false
-        }
-        visitCount++
         return true
     }
 

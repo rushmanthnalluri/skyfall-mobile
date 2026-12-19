@@ -430,7 +430,8 @@ internal class Session(
         val id = step.target?.let { " #$it" }.orEmpty()
         history.add("${step.op}$id · dispatch")
         pill.show("Running  ·  ${step.op}$id")
-        async({ phone.execute(step,screen,bounds,gesture) }) { success ->
+        val actionEpoch = epoch
+        async({ phone.execute(step,screen,bounds,gesture) { epoch == actionEpoch } }) { success ->
             if (!success) return@async end("Action failed. Check the screen.")
             history.add("${step.op}$id · dispatched")
             val run = task

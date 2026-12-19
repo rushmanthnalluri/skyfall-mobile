@@ -95,6 +95,25 @@ class NodeTreeExtractorTest {
         assertEquals((0..4).toList(),result.map { it.index })
     }
 
+    @Test fun missingChildrenStillCountAgainstTheTraversalBudget() {
+        val backing = FakeNode("List", UiBounds(0, 0, 300, 300))
+        var reads = 0
+        val root = object : NodeAdapter by backing {
+            override val childCount: Int get() = 20
+            override fun getChild(index: Int): NodeAdapter? {
+                reads++
+                return null
+            }
+        }
+        val result = NodeTreeExtractor().extract(
+            listOf(root), 500, 500, guard = TraversalSafetyGuard(maxChildReads = 3),
+        )
+        assertEquals(3, reads)
+        assertEquals(1, result.visitedNodes)
+        assertTrue(result.truncated)
+        assertEquals("max_child_reads_exceeded", result.truncationReason)
+    }
+
     @Test
     fun `guard prevents cyclic node infinite recursion and respects depth limit`() {
         val parent = FakeNode("android.widget.LinearLayout", UiBounds(0, 0, 500, 500))
