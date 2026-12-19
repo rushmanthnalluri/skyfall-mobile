@@ -17,6 +17,8 @@ class VoiceReleaseVerificationTests(unittest.TestCase):
             attrs = {ANDROID + "name": name, ANDROID + "exported": str(exported).lower()}
             if name in PLATFORM_BIND:
                 attrs[ANDROID + "permission"] = PLATFORM_BIND[name]
+            if name.endswith(".VoiceLauncherActivity"):
+                attrs[ANDROID + "taskAffinity"] = APP_ID + ".handsfree.launch"
             if name.endswith(".VoiceMicService"):
                 attrs[ANDROID + "foregroundServiceType"] = "microphone"
             ET.SubElement(self.app, tag, attrs)

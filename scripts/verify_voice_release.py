@@ -66,6 +66,9 @@ def verify(manifest, accessibility):
             raise ValueError(f"Unexpected exported state: {name}")
         if name in PLATFORM_BIND and item.get(ANDROID + "permission") != PLATFORM_BIND[name]:
             raise ValueError(f"System binding protection missing: {name}")
+        if name == COMPONENT_PACKAGE + "voice.VoiceLauncherActivity":
+            if item.get(ANDROID + "taskAffinity") != APP_ID + ".handsfree.launch":
+                raise ValueError("The voice shortcut needs its own task affinity.")
         if name == COMPONENT_PACKAGE + "voice.VoiceMicService":
             if item.get(ANDROID + "foregroundServiceType") not in {"microphone", "0x80", "128"}:
                 raise ValueError("Voice foreground service must be microphone only.")

@@ -30,6 +30,8 @@
     <application android:allowBackup="false" android:usesCleartextTraffic="false"
         tools:replace="android:allowBackup,android:usesCleartextTraffic"
         tools:remove="android:dataExtractionRules,android:fullBackupContent">
+        <activity android:name=".voice.VoiceLauncherActivity"
+            android:taskAffinity="${applicationId}.handsfree.launch" tools:replace="android:taskAffinity" />
         <activity android:name=".ui.DeveloperActivity" tools:node="remove" />
         <activity android:name=".ui.SettingsActivity" tools:node="remove" />
         <activity android:name=".ui.TriggerRulesActivity" tools:node="remove" />
