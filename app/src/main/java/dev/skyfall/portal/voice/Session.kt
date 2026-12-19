@@ -102,7 +102,11 @@ internal class Session(
         muted = true
         speech.enable(false)
         pill.mic(voice,true)
-        pill.show(reason)
+        val restart = if (VoiceShortcut.enabled(service)) "Ask your assistant to open Skyfall Voice."
+            else "Restart voice from Skyfall or use Resume."
+        val message = "Mic off. $reason $restart"
+        pill.show(message)
+        speech.say(message)
     }
 
     private fun input(raw: String) {

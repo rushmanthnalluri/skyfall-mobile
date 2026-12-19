@@ -119,7 +119,14 @@ internal class Speech(
                 } else if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
                     code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                     code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
-                    error("Mic off. Check speech language and permissions. Reopen Skyfall Voice or use Resume.")
+                    val guidance = when (code) {
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                            "Microphone access denied. Check microphone permissions in Android settings."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                            "Your speech service does not support US English. Choose a compatible speech service."
+                        else -> "US English speech recognition is unavailable. Install the US English speech pack."
+                    }
+                    error(guidance)
                     return
                 } else {
                     // The phone can temporarily lose network or microphone access. Retry only
