@@ -38,10 +38,10 @@ Speak one instruction at a time. Skyfall pauses recognition while speaking so it
 | “Open Alight Motion”, “back”, “home”, “recent apps” | Launches an installed app by name or navigates Android. |
 | “Read screen”, “read more” | Speaks six controls at a time, including numbers and checked states. |
 | “Read text”, “read more” | Reads batches from up to 30 distinct visible text entries. If the screen changes, start reading again. |
-| “Show numbers”, “tap zero”, “tap thirty seven”, “tap Search”, “hide numbers” | Selects an accessible control. Ambiguous names require a number. |
+| “Tap zero”, “tap thirty seven”, “tap Search” | Choose a number from the most recent “read screen” or “read more”, or use a unique label. If a control changes, read the screen again. The visual “show numbers” overlay is separate. |
 | “Scroll down”, “swipe left” | Moves the page down or the finger left. |
 | “Volume up”, “volume down”, “notifications”, “quick settings” | Adjusts media volume or opens an Android panel. Protected system windows restrict interaction. |
-| “Type Hello Sam”, “append thank you”, “clear field” | Replaces, extends or clears the focused text field. Custom editors may not implement Android text replacement. |
+| “Type Hello Sam”, “append thank you”, “clear field” | Reads back a replacement, addition or clear. Say “confirm” to apply it to the same field. Custom editors may not implement Android text replacement. |
 
 **For longer text**, focus an editable field and say “dictate”. Speak in short phrases. Say “comma”, “period”, “question mark” or “new line” for formatting. Try “delete last word”, “replace red with blue”, “undo”, “clear draft” and “read draft”. Say “literal undo” to enter the word undo. “Finish dictation” reads back the proposed replacement. Say “confirm” to apply it to the same field or “cancel” to discard it. The in-memory draft is limited to 600 characters.
 

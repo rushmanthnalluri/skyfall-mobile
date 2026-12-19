@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Optional
@@ -27,7 +28,7 @@ KEY_ALIASES = {
 
 def _resolve_client(args: argparse.Namespace) -> SkyfallClient:
     token = args.token
-    if not token and not args.no_adb:
+    if not token and not args.no_adb and args.host in ("localhost", "127.0.0.1", "::1", "[::1]"):
         adb = SkyfallAdbBridge(serial=args.serial)
         adb.forward_ports(args.http_port, args.ws_port)
         token = adb.fetch_token()
@@ -44,7 +45,7 @@ def _print_json(data: object) -> None:
 
 
 async def _run_events(client: SkyfallClient, rpc_format: bool) -> None:
-    print(f"Listening on {client.base_ws_url} (Ctrl+C to stop)...")
+    print(f"Listening on {client.base_ws_url.split('?', 1)[0]} (Ctrl+C to stop)...")
     async for evt in client.stream_events(rpc_envelope=rpc_format):
         print(json.dumps(evt))
 
@@ -121,8 +122,24 @@ def main(argv: Optional[list[str]] = None) -> int:
         run_studio(http_port=args.studio_port, reverse_ws_port=args.reverse_port)
         return 0
 
-    client = _resolve_client(args)
     cmd = args.command
+    if cmd == "tap":
+        has_coords = args.x is not None or args.y is not None
+        if args.index is not None:
+            if has_coords or args.index < 0:
+                parser.error("Provide either x y or --index N (non-negative)")
+        elif not has_coords or args.x is None or args.y is None or not all(map(math.isfinite, (args.x, args.y))):
+            parser.error("Provide two finite coordinates or --index N")
+    if cmd == "key":
+        code = KEY_ALIASES.get(args.key.lower())
+        if code is None:
+            try:
+                code = int(args.key)
+            except ValueError:
+                parser.error("Provide an Android key code or a known name, such as back or enter")
+        if code < 0:
+            parser.error("Android key codes cannot be negative")
+    client = _resolve_client(args)
 
     if cmd == "ping":
         _print_json(client.ping())
@@ -140,18 +157,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     elif cmd == "tap":
         if args.index is not None:
             _print_json(client.tap_index(args.index))
-        elif args.x is not None and args.y is not None:
-            _print_json(client.tap(args.x, args.y))
         else:
-            parser.error("Provide x y or --index N")
+            _print_json(client.tap(args.x, args.y))
     elif cmd == "swipe":
         _print_json(client.swipe(args.x1, args.y1, args.x2, args.y2, args.duration))
     elif cmd == "type":
         _print_json(client.type_text(args.text, clear=not args.append))
     elif cmd == "key":
-        code = KEY_ALIASES.get(args.key.lower())
-        if code is None:
-            code = int(args.key)
         _print_json(client.send_key(code))
     elif cmd == "deep-links":
         _print_json(client.deep_links(args.package))

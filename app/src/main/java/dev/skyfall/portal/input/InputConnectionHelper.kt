@@ -3,47 +3,31 @@ package dev.skyfall.portal.input
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 
-/**
- * Pure helper for safely replacing or appending text in an Android InputConnection.
- */
+/** Replace a verified selection in one commit, without deleting the old field first. */
 object InputConnectionHelper {
-
-    fun writeText(
-        connection: InputConnection?,
-        text: String,
-        clearFirst: Boolean,
-    ): Boolean {
+    fun writeText(connection: InputConnection?, text: String, clearFirst: Boolean): Boolean {
         if (connection == null) return false
         connection.beginBatchEdit()
         return try {
-            if (clearFirst) {
-                clear(connection)
-            }
-            connection.commitText(text, 1)
+            if (clearFirst) replace(connection, text) else connection.commitText(text, 1)
         } finally {
             connection.endBatchEdit()
         }
     }
 
-    fun clear(connection: InputConnection?): Boolean {
-        if (connection == null) return false
-        val extracted = runCatching {
+    fun clear(connection: InputConnection?): Boolean = writeText(connection, "", clearFirst = true)
+
+    private fun replace(connection: InputConnection, text: String): Boolean {
+        val snapshot = runCatching {
             connection.getExtractedText(ExtractedTextRequest(), 0)
-        }.getOrNull()
-        if (extracted != null && extracted.text != null) {
-            val totalLen = extracted.text.length
-            if (totalLen > 0) {
-                connection.setSelection(0, totalLen)
-                connection.commitText("", 0)
-                return true
-            }
-        }
-        val before = connection.getTextBeforeCursor(4096, 0)?.length ?: 0
-        val after = connection.getTextAfterCursor(4096, 0)?.length ?: 0
-        return if (before > 0 || after > 0) {
-            connection.deleteSurroundingText(before, after)
-        } else {
-            true
-        }
+        }.getOrNull() ?: return false
+        val original = snapshot.text ?: return false
+        if (snapshot.startOffset != 0 || snapshot.partialStartOffset >= 0) return false
+        if (snapshot.selectionStart !in 0..original.length || snapshot.selectionEnd !in 0..original.length) return false
+        if (original.isEmpty() && text.isEmpty()) return true
+        if (!connection.finishComposingText() || !connection.setSelection(0, original.length)) return false
+        if (connection.commitText(text, 1)) return true
+        connection.setSelection(snapshot.selectionStart, snapshot.selectionEnd)
+        return false
     }
 }

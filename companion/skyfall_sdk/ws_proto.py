@@ -19,6 +19,8 @@ OP_BINARY = 0x2
 OP_CLOSE = 0x8
 OP_PING = 0x9
 OP_PONG = 0xA
+# Accommodates Skyfall’s bounded APK/file transfers and base64 overhead.
+_MAX_MESSAGE = 40 * 1024 * 1024
 
 
 @dataclass
@@ -59,41 +61,31 @@ def encode_ws_frame(payload: bytes, opcode: int = OP_TEXT, mask: bool = False) -
     return bytes(header) + payload
 
 
-async def read_ws_frame(reader: asyncio.StreamReader) -> Optional[WsFrame]:
-    """Reads a single RFC-6455 frame from an asyncio StreamReader; returns None on clean EOF."""
-    fragments = bytearray()
-    first_opcode: Optional[int] = None
-
-    while True:
-        try:
-            head = await reader.readexactly(2)
-        except asyncio.IncompleteReadError:
+async def _read_wire_frame(reader: asyncio.StreamReader) -> Optional[tuple[bool, WsFrame]]:
+    try:
+        head = await reader.readexactly(2)
+    except asyncio.IncompleteReadError as err:
+        if not err.partial:
             return None
+        raise
 
-        b1, b2 = head[0], head[1]
-        fin = (b1 & 0x80) != 0
-        opcode = b1 & 0x0F
-        masked = (b2 & 0x80) != 0
-        length = b2 & 0x7F
+    b1, b2 = head
+    fin = bool(b1 & 0x80)
+    opcode = b1 & 0x0F
+    masked = bool(b2 & 0x80)
+    length = b2 & 0x7F
+    if length == 126:
+        length = struct.unpack("!H", await reader.readexactly(2))[0]
+    elif length == 127:
+        length = struct.unpack("!Q", await reader.readexactly(8))[0]
+    if length > _MAX_MESSAGE or (opcode >= OP_CLOSE and (not fin or length > 125)):
+        raise ConnectionError("Invalid WebSocket frame length")
 
-        if length == 126:
-            length = struct.unpack("!H", await reader.readexactly(2))[0]
-        elif length == 127:
-            length = struct.unpack("!Q", await reader.readexactly(8))[0]
-
-        mask_key = await reader.readexactly(4) if masked else b""
-        data = await reader.readexactly(length) if length > 0 else b""
-        if masked:
-            data = bytes(b ^ mask_key[i % 4] for i, b in enumerate(data))
-
-        if opcode in (OP_CLOSE, OP_PING, OP_PONG):
-            return WsFrame(opcode=opcode, payload=data)
-
-        if first_opcode is None:
-            first_opcode = opcode
-        fragments.extend(data)
-        if fin:
-            return WsFrame(opcode=first_opcode, payload=bytes(fragments))
+    mask_key = await reader.readexactly(4) if masked else b""
+    data = await reader.readexactly(length) if length else b""
+    if masked:
+        data = bytes(b ^ mask_key[i % 4] for i, b in enumerate(data))
+    return fin, WsFrame(opcode, data)
 
 
 async def read_http_headers(reader: asyncio.StreamReader) -> Tuple[str, Dict[str, str]]:
@@ -141,11 +133,17 @@ class AsyncWsConnection:
             await self.writer.drain()
 
     async def recv(self) -> Optional[WsFrame]:
+        fragments = bytearray()
+        message_opcode: Optional[int] = None
         while not self._closed:
-            frame = await read_ws_frame(self.reader)
-            if frame is None:
+            result = await _read_wire_frame(self.reader)
+            if result is None:
                 self._closed = True
+                self.writer.close()
+                if message_opcode is not None:
+                    raise ConnectionError("WebSocket closed mid-message")
                 return None
+            fin, frame = result
             if frame.opcode == OP_PING:
                 await self.send_pong(frame.payload)
                 continue
@@ -154,7 +152,17 @@ class AsyncWsConnection:
             if frame.opcode == OP_CLOSE:
                 await self.close()
                 return None
-            return frame
+            if frame.opcode in (OP_TEXT, OP_BINARY) and message_opcode is None:
+                if fin:
+                    return frame
+                message_opcode = frame.opcode
+            elif frame.opcode != OP_CONT or message_opcode is None:
+                raise ConnectionError("Unexpected WebSocket fragment")
+            if len(fragments) + len(frame.payload) > _MAX_MESSAGE:
+                raise ConnectionError("WebSocket message too large")
+            fragments.extend(frame.payload)
+            if fin:
+                return WsFrame(message_opcode, bytes(fragments))
         return None
 
     async def close(self) -> None:
@@ -208,15 +216,16 @@ async def connect_websocket(
     raw_req = f"GET {path} HTTP/1.1\r\n" + "".join(
         f"{k}: {v}\r\n" for k, v in req_headers.items()
     ) + "\r\n"
-    writer.write(raw_req.encode("ascii"))
-    await writer.drain()
-
-    status_line, resp_headers = await asyncio.wait_for(read_http_headers(reader), timeout=timeout)
-    if "101" not in status_line:
+    try:
+        writer.write(raw_req.encode("ascii"))
+        await asyncio.wait_for(writer.drain(), timeout=timeout)
+        status_line, resp_headers = await asyncio.wait_for(read_http_headers(reader), timeout=timeout)
+        if status_line.split()[1:2] != ["101"]:
+            raise ConnectionError(f"WebSocket handshake rejected: {status_line}")
+        expected = compute_accept_key(key)
+        if resp_headers.get("sec-websocket-accept", "") != expected:
+            raise ConnectionError("Invalid Sec-WebSocket-Accept header")
+    except (Exception, asyncio.CancelledError):
         writer.close()
-        raise ConnectionError(f"WebSocket handshake rejected: {status_line}")
-    expected = compute_accept_key(key)
-    if resp_headers.get("sec-websocket-accept", "") != expected:
-        writer.close()
-        raise ConnectionError("Invalid Sec-WebSocket-Accept header")
+        raise
     return AsyncWsConnection(reader, writer, is_client=True)

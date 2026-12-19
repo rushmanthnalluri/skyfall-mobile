@@ -135,6 +135,26 @@ class VoiceTest {
         assertFalse(tutorial.welcome().contains("Clock"))
     }
 
+    @Test fun numberedVoiceTapRequiresAnUnchangedAnnouncedTarget() {
+        val n = UiNodeElement(1,"Button","app","timer","Timer","","",UiBounds(10,10,90,90),
+            true,false,false,false,false,false,true,false,false,true,true,NodeCategory.CLICKABLE)
+        val controls = listOf(n) + (2..7).map { n.copy(index = it) }
+        val screen = Screen("app",1,controls,listOf("12:01"))
+        val heard = SpokenTargets()
+        assertFalse(heard.matches(screen, 1))
+        heard.announce(screen, 0)
+        assertTrue(heard.matches(screen.copy(lines = listOf("12:02")), 1))
+        assertFalse(heard.matches(screen, 7))
+        assertFalse(heard.matches(screen.copy(window = 2), 1))
+        assertFalse(heard.matches(screen.copy(controls = listOf(n.copy(text = "Other"))), 1))
+        assertFalse(heard.matches(screen.copy(controls = listOf(n.copy(enabled = false))), 1))
+        heard.announce(screen, 1)
+        assertTrue(heard.matches(screen, 7))
+        assertFalse(heard.matches(screen, 1))
+        heard.clear()
+        assertFalse(heard.matches(screen, 7))
+    }
+
     @Test fun labelsMustResolveUniquelyAndEditsRequireFocus() {
         val node = UiNodeElement(1,"Button","app","id","Send","","",UiBounds(10,10,90,90),
             true,false,false,false,false,false,true,false,false,true,true,NodeCategory.CLICKABLE)

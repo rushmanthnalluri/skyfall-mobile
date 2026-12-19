@@ -183,13 +183,17 @@ class ReverseHubState:
         loop = asyncio.get_running_loop()
         fut = loop.create_future()
         device.pending[req_id] = fut
-        await device.conn.send_text(
-            json.dumps({"id": req_id, "method": method, "params": params or {}})
-        )
         try:
+            await device.conn.send_text(
+                json.dumps({"id": req_id, "method": method, "params": params or {}})
+            )
             resp = await asyncio.wait_for(fut, timeout=timeout)
         finally:
             device.pending.pop(req_id, None)
+            if not fut.done():
+                fut.cancel()
+            elif not fut.cancelled():
+                fut.exception()  # a disconnect can race the write before wait_for starts
         if resp.get("status") == "error":
             raise RuntimeError(resp.get("error", "Device RPC error"))
         return resp.get("result")

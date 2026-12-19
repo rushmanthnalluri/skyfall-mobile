@@ -8,6 +8,8 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.skyfall.portal.config.ConfigStore
+import dev.skyfall.portal.core.AccessibilityNodeAdapter
+import dev.skyfall.portal.core.NodeTreeExtractor
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.model.UiNodeElement
 import dev.skyfall.portal.service.GestureController
@@ -59,6 +61,7 @@ internal data class Screen(
 }
 
 internal class Phone(val service: SkyfallAccessibilityService) {
+    private val extractor = NodeTreeExtractor()
     fun ready() = StateHub.accessibilityService === service &&
         !service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
@@ -70,7 +73,8 @@ internal class Phone(val service: SkyfallAccessibilityService) {
             pkg.endsWith("packageinstaller") || pkg == "com.android.systemui") {
             throw VoiceProblem("This screen is protected. Say home or open another app.")
         }
-        val tree = StateHub.extractTree(service) ?: throw VoiceProblem("Accessibility disconnected.")
+        val (width, height) = StateHub.readDisplayMetrics(service)
+        val tree = extractor.extract(listOf(AccessibilityNodeAdapter(root)), width, height, filterSmall = false)
         if (tree.truncated) throw VoiceProblem("Screen is too complex to inspect safely.")
         val lines = linkedSetOf<String>()
         fun inspect(node: UiNodeElement) {
@@ -81,7 +85,10 @@ internal class Phone(val service: SkyfallAccessibilityService) {
             node.children.forEach(::inspect)
         }
         tree.roots.forEach(::inspect)
-        if (root.windowId != service.rootInActiveWindow?.windowId) throw VoiceProblem("The screen changed.")
+        val active = service.rootInActiveWindow
+        if (active == null || active.windowId != root.windowId || active.packageName?.toString() != pkg) {
+            throw VoiceProblem("The screen changed.")
+        }
         return Screen(pkg, root.windowId, tree.interactiveElements.filter { it.packageName == pkg }, lines.toList())
     }
 
@@ -110,7 +117,17 @@ internal class Phone(val service: SkyfallAccessibilityService) {
                 true
             }
             Op.TAP, in gridActions -> {
-                val b = gesture?.from ?: checkNotNull(screen).resolve(step).bounds
+                val b = gesture?.from ?: run {
+                    val before = checkNotNull(screen)
+                    val target = before.resolve(step)
+                    val current = this.screen()
+                    if (before.window != current.window || before.pkg != current.pkg ||
+                        (step.target == null && current.resolve(step).index != target.index) ||
+                        current.controls.singleOrNull { it.index == target.index }?.let(target::sameTapTarget) != true) {
+                        throw VoiceProblem("The control changed. Say read screen and try again.")
+                    }
+                    target.bounds
+                }
                 val x = b.centerX.toFloat()
                 val y = b.centerY.toFloat()
                 if (pill.contains(b.centerX, b.centerY)) throw VoiceProblem("Say move to shift the panel, then retry.")

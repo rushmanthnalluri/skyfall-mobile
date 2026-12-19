@@ -36,12 +36,16 @@ class SkyfallClient:
         self.timeout = timeout
 
     @property
+    def _url_host(self) -> str:
+        return f"[{self.host}]" if ":" in self.host and not self.host.startswith("[") else self.host
+
+    @property
     def base_http_url(self) -> str:
-        return f"http://{self.host}:{self.http_port}"
+        return f"http://{self._url_host}:{self.http_port}"
 
     @property
     def base_ws_url(self) -> str:
-        return f"ws://{self.host}:{self.ws_port}/?token={urllib.parse.quote(self.token)}"
+        return f"ws://{self._url_host}:{self.ws_port}/?" + urllib.parse.urlencode({"token": self.token})
 
     def _http_request(
         self,

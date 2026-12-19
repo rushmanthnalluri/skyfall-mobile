@@ -35,6 +35,7 @@ internal class Session(
     private var draft: Dictation? = null
     private var draftStamp: String? = null
     private var pendingGesture: GridGesture? = null
+    private val spokenTargets = SpokenTargets()
     private var readingStamp: String? = null
     private var readingText = false
     private var page = 0
@@ -73,6 +74,7 @@ internal class Session(
         if (!voice || closed || !phone.ready()) return false
         if (!muted && !standby) return true
         if (muted) restartPractice.reopenedFromShortcut()
+        clearReading()
         reset()
         history.finish()
         grid.hide()
@@ -105,6 +107,7 @@ internal class Session(
     private fun micFailed(reason: String) {
         if (closed) return
         restartPractice.cancel()
+        clearReading()
         reset()
         history.finish()
         muted = true
@@ -169,6 +172,7 @@ internal class Session(
             "pause", "standby", "go to sleep" -> {
                 if (!voice || muted) return reply("Start voice to use standby.")
                 restartPractice.cancel()
+                clearReading()
                 standby = true
                 grid.hide()
                 return end("Paused. Microphone still on. Say Skyfall wake up.")
@@ -181,6 +185,7 @@ internal class Session(
                 if (!practicing) restartPractice.cancel()
                 if (muted) {
                     grid.hide()
+                    clearReading()
                     reset()
                     history.finish()
                 }
@@ -280,8 +285,18 @@ internal class Session(
                 reply(recipients.begin(it))
             }
             in gridActions, Op.READ, Op.READ_MORE, Op.READ_TEXT, Op.TAP, Op.TYPE, Op.SWIPE,
-            Op.APPEND, Op.CLEAR, Op.DICTATE -> async({ phone.screen() }) { review(step, it) }
-            else -> execute(step, null, spoken)
+            Op.APPEND, Op.CLEAR, Op.DICTATE -> async({ phone.screen() }) { screen ->
+                if (spoken && step.op == Op.TAP && step.target != null &&
+                    !spokenTargets.matches(screen, step.target)) {
+                    clearReading()
+                    return@async end("That number is no longer available. Say read screen and try again.")
+                }
+                review(step, screen)
+            }
+            else -> {
+                clearReading()
+                execute(step, null, spoken)
+            }
         }
     }
 
@@ -356,6 +371,7 @@ internal class Session(
             return reply(reviewPrompt)
         }
         if (step.op in setOf(Op.READ, Op.READ_MORE, Op.READ_TEXT)) {
+            spokenTargets.clear()
             if (step.op == Op.READ_MORE) {
                 if (readingStamp != screen.stamp()) return end("Screen changed. Say read screen again.")
                 page++
@@ -367,7 +383,10 @@ internal class Session(
             val pages = screen.reading(readingText)
             val content = pages.getOrNull(page) ?: return end(if (page == 0) "Nothing readable." else "End of page.")
             val hint = if (page < pages.lastIndex) ". Say read more." else "."
-            val guide = if (!readingText) tutorial.afterReading(screen, page) else ""
+            val guide = if (!readingText) {
+                spokenTargets.announce(screen, page)
+                tutorial.afterReading(screen, page)
+            } else ""
             return end(content + hint + guide, "Read screen")
         }
         if (step.op in setOf(Op.DICTATE, Op.APPEND, Op.CLEAR)) {
@@ -387,7 +406,7 @@ internal class Session(
             if (task != null && step.isTransaction(label + " " + target.resourceId)) {
                 return end("Stopped before a transaction. Check the details and use a direct voice command to continue.")
             }
-            if (forceApproval || step.review(task != null, label) || step.isTransaction(target.resourceId)) {
+            if (forceApproval || step.op == Op.TYPE || step.review(task != null, label) || step.isTransaction(target.resourceId)) {
                 approval.offer(step, screen.stamp())
                 history.add("${step.op} #${target.index} · awaiting confirmation")
                 val detail = when {
@@ -403,6 +422,7 @@ internal class Session(
     }
 
     private fun execute(step: Step, screen: Screen?, spoken: Boolean = false) {
+        clearReading()
         val bounds = pill.bounds()
         val gesture = if (step.op in gridActions) grid.gesture(step) else null
         if (step.op in gridActions && (gesture == null || gesture != pendingGesture)) return end("Grid moved. Cancelled.")
@@ -489,6 +509,11 @@ internal class Session(
         history.finish()
         reset()
         reply(message)
+    }
+
+    private fun clearReading() {
+        readingStamp = null
+        spokenTargets.clear()
     }
 
     private fun reset() {
