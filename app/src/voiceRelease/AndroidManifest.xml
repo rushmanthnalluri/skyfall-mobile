@@ -27,11 +27,15 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
 
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <application android:allowBackup="false" android:usesCleartextTraffic="false"
         tools:replace="android:allowBackup,android:usesCleartextTraffic"
         tools:remove="android:dataExtractionRules,android:fullBackupContent">
         <activity android:name=".voice.VoiceLauncherActivity"
             android:taskAffinity="${applicationId}.handsfree.launch" tools:replace="android:taskAffinity" />
+        <service android:name=".voice.VoiceMicService" android:exported="false"
+            android:foregroundServiceType="microphone" />
         <activity android:name=".ui.DeveloperActivity" tools:node="remove" />
         <activity android:name=".ui.SettingsActivity" tools:node="remove" />
         <activity android:name=".ui.TriggerRulesActivity" tools:node="remove" />

@@ -76,6 +76,8 @@ class ReverseUplinkService : Service() {
         }
     }
 
+    // The developer manifest declares this service type; Hands-Free removes this service.
+    @android.annotation.SuppressLint("ForegroundServiceType")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = buildNotification("Connecting to reverse uplink...")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

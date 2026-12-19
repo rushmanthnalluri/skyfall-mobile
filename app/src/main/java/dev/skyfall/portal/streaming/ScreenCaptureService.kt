@@ -36,6 +36,8 @@ class ScreenCaptureService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // The developer manifest declares this service type; Hands-Free removes this service.
+    @android.annotation.SuppressLint("ForegroundServiceType")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP_SHARE) {
             WebRtcStreamManager.stopSharing()
