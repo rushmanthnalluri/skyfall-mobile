@@ -1,7 +1,7 @@
 import unittest
 import xml.etree.ElementTree as ET
 
-from scripts.verify_voice_release import ANDROID, APP_ID, COMPONENTS, PERMISSIONS, PLATFORM_BIND, verify
+from scripts.verify_voice_release import ANDROID, APP_ID, COMPONENTS, PERMISSIONS, PLATFORM_BIND, accessibility_paths, verify
 
 
 class VoiceReleaseVerificationTests(unittest.TestCase):
@@ -22,6 +22,12 @@ class VoiceReleaseVerificationTests(unittest.TestCase):
             if name.endswith(".VoiceMicService"):
                 attrs[ANDROID + "foregroundServiceType"] = "microphone"
             ET.SubElement(self.app, tag, attrs)
+        service = next(node for node in self.app.findall("service")
+                       if node.get(ANDROID + "name").endswith(".SkyfallAccessibilityService"))
+        self.metadata = ET.SubElement(service, "meta-data", {
+            ANDROID + "name": "android.accessibilityservice",
+            ANDROID + "resource": "@ref/0x7f150001",
+        })
         self.accessibility = ET.Element("accessibility-service", {
             ANDROID + "canPerformGestures": "true",
             ANDROID + "canRetrieveWindowContent": "true",
@@ -51,3 +57,18 @@ class VoiceReleaseVerificationTests(unittest.TestCase):
         self.accessibility.set(ANDROID + "canTakeScreenshot", "true")
         with self.assertRaisesRegex(ValueError, "screenshots"):
             verify(self.manifest, self.accessibility)
+
+    def test_follows_packaged_resource_path_and_checks_all_configurations(self):
+        dump = (
+            "    resource 0x7f150001 xml/skyfall_accessibility_config\n"
+            "      () (file) res/k2.xml type=XML\n"
+            "      (v31) (file) res/Zc.xml type=XML\n"
+            "    resource 0x7f150002 xml/unrelated\n"
+            "      () (file) res/other.xml type=XML\n"
+        )
+        self.assertEqual(accessibility_paths(self.manifest, dump), ["/res/Zc.xml", "/res/k2.xml"])
+        self.metadata.set(ANDROID + "resource", "@xml/skyfall_accessibility_config")
+        self.assertEqual(len(accessibility_paths(self.manifest, dump)), 2)
+        self.metadata.set(ANDROID + "resource", "@ref/0x7f150002")
+        with self.assertRaisesRegex(ValueError, "resolve"):
+            accessibility_paths(self.manifest, dump)

@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -83,15 +84,66 @@ def verify(manifest, accessibility):
         raise ValueError("The voice service must retain gestures and screen navigation.")
 
 
+def accessibility_paths(manifest, resources):
+    """Follow the service resource reference, including AAPT-shortened archive paths."""
+    app = manifest.find("application")
+    if app is None:
+        raise ValueError("Missing application.")
+    service = next((node for node in app.findall("service") if
+                    node.get(ANDROID + "name") == COMPONENT_PACKAGE + "service.SkyfallAccessibilityService"), None)
+    if service is None:
+        raise ValueError("Missing voice accessibility service.")
+    refs = [item.get(ANDROID + "resource", "") for item in service.findall("meta-data")
+            if item.get(ANDROID + "name") == "android.accessibilityservice"]
+    if len(refs) != 1:
+        raise ValueError("Expected one accessibility metadata reference.")
+
+    symbolic = "xml/skyfall_accessibility_config"
+    ref = refs[0]
+    number = re.fullmatch(r"@(?:ref/)?(0x[0-9a-fA-F]+|[0-9]+)", ref)
+    if number:
+        value = number.group(1)
+        resource_id = int(value, 16 if value.startswith("0x") else 10)
+    elif ref in {"@" + symbolic, "@" + APP_ID + ":" + symbolic}:
+        resource_id = None
+    else:
+        raise ValueError(f"Unexpected accessibility metadata reference: {ref!r}")
+
+    found = False
+    paths = []
+    for line in resources.splitlines():
+        header = re.match(r"\s*resource\s+(0x[0-9a-fA-F]+)\s+(\S+)", line)
+        if header:
+            rid, name = header.groups()
+            found = name.rsplit(":", 1)[-1] == symbolic and (resource_id is None or int(rid, 16) == resource_id)
+        elif line.lstrip().startswith(("type ", "Package ")):
+            found = False
+        elif found:
+            path = re.search(r"\(file\)\s+(res/[^\s]+\.xml)(?:\s|$)", line)
+            if path:
+                paths.append("/" + path.group(1))
+            elif line.strip().startswith("("):
+                raise ValueError(f"Unexpected accessibility resource entry: {line.strip()}")
+    if not paths:
+        raise ValueError("Could not resolve the packaged accessibility XML.")
+    return sorted(set(paths))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
-    parser.add_argument("--apkanalyzer", default=str(Path(os.environ.get("ANDROID_HOME", "")) /
-                                                       "cmdline-tools/latest/bin/apkanalyzer"))
+    sdk = Path(os.environ.get("ANDROID_HOME", ""))
+    parser.add_argument("--apkanalyzer", default=str(sdk / "cmdline-tools/latest/bin/apkanalyzer"))
+    parser.add_argument("--aapt2", default=str(sdk / "build-tools/35.0.0/aapt2"))
     args = parser.parse_args()
+
     def dump(*command):
         return ET.fromstring(subprocess.check_output([args.apkanalyzer, *command, str(args.apk)], text=True))
-    verify(dump("manifest", "print"), dump("resources", "xml", "--file", "/res/xml/skyfall_accessibility_config.xml"))
+
+    manifest = dump("manifest", "print")
+    resources = subprocess.check_output([args.aapt2, "dump", "resources", str(args.apk)], text=True)
+    for path in accessibility_paths(manifest, resources):
+        verify(manifest, dump("resources", "xml", "--file", path))
     print(f"Verified voice APK manifest and accessibility config: {args.apk.name}")
 
 
