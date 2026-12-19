@@ -18,28 +18,51 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          # Robolectric's Android 16 test image requires JDK 21.
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install Android SDK Platform 35
+      - name: Install Android SDK Platform 36
         run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           fi
-      - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest
       - name: Run Android Lint
-        run: ./gradlew lintDebug
-      - name: Assemble development and voice-only APKs
-        run: ./gradlew assembleDebug assembleVoiceRelease
+        run: ./gradlew lintDebug lintVoiceRelease
+      - name: Assemble APKs and the unsigned Hands-Free bundle
+        run: ./gradlew assembleDebug assembleVoiceRelease bundleVoiceRelease
       - name: Verify actual voice-only APK permissions and components
         run: |
           mapfile -t apks < <(find app/build/outputs/apk/voiceRelease -maxdepth 1 -name '*.apk')
           [[ ${#apks[@]} -eq 1 ]]
           python3 scripts/verify_voice_release.py "${apks[0]}"
+      - name: Verify the Hands-Free bundle and an APK generated from it
+        shell: bash
+        run: |
+          mapfile -t bundles < <(find app/build/outputs/bundle/voiceRelease -maxdepth 1 -name '*.aab')
+          [[ ${#bundles[@]} -eq 1 ]]
+          tool="$RUNNER_TEMP/bundletool-all-1.18.2.jar"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar --output "$tool"
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  $tool" | sha256sum --check
+          java -jar "$tool" validate --bundle="${bundles[0]}"
+          java -jar "$tool" dump config --bundle="${bundles[0]}" > "$RUNNER_TEMP/skyfall-bundle-config.txt"
+          java -jar "$tool" build-apks --bundle="${bundles[0]}" --mode=universal --output="$RUNNER_TEMP/skyfall.apks"
+          # The generated APK is only used to inspect the bundle; do not upload it.
+          unzip -p "$RUNNER_TEMP/skyfall.apks" universal.apk > "$RUNNER_TEMP/skyfall-bundle.apk"
+          python3 scripts/verify_voice_release.py "$RUNNER_TEMP/skyfall-bundle.apk"
+          python3 scripts/verify_voice_native_alignment.py "$RUNNER_TEMP/skyfall-bundle.apk" "$RUNNER_TEMP/skyfall-bundle-config.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -v -c -P 16 4 "$RUNNER_TEMP/skyfall-bundle.apk" > "$RUNNER_TEMP/skyfall-zipalign.txt"
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest
       - uses: actions/upload-artifact@v4
         with:
-          name: skyfall-portal-debug
+          name: skyfall-portal-developer-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skyfall-hands-free-unsigned-aab-not-installable
+          path: app/build/outputs/bundle/voiceRelease/*.aab
           if-no-files-found: error
 
   companion:
