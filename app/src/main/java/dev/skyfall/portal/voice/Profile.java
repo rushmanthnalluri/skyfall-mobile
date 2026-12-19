@@ -12,11 +12,11 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-record Profile(int provider, String model, String endpoint, String key, int steps, boolean vision) {
-    static final String[] NAMES = {"Local commands only","OpenAI","Gemini","Compatible / Studio"};
+public record Profile(int provider, String model, String endpoint, String key, int steps, boolean vision) {
+    static final String[] NAMES = {"Commands without an AI provider","OpenAI","Gemini","Compatible / Studio"};
     static final String[] MODELS = {"","gpt-4.1-mini","gemini-2.5-flash",""};
     private static final String ALIAS = "skyfall.provider.v1";
-    static SharedPreferences prefs(Context c) {
+    public static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("voice",Context.MODE_PRIVATE);
     }
 

@@ -1,0 +1,50 @@
+# Can someone start, use and recover Skyfall without touching the phone?
+
+**Status — pending physical-device and participant testing. Keep the release in draft.** Simulated Android tests exercise state changes. They cannot establish how a phone assistant resolves a launcher shortcut, whether the OS releases its microphone or how speech recognition works for a particular speaker.
+
+## Sprint 1 — Establish an independent restart path
+
+Use a test phone with the signed candidate. Record the version, Android build, device, launcher, speech service and assistant. Run the cases on at least two physical phones with different Android distributions. Record whether the participant used an existing voice assistant, another access method or a helper for installation, permissions and unlocking. Separate this initial assistance from everyday performance.
+
+| Starting point | What to try | What must happen |
+| --- | --- | --- |
+| Fresh install | Open Skyfall. Decline microphone access once, then grant it. | Accessibility and microphone are the only requested steps. No pairing, AI key or developer services are needed. |
+| Ready and unlocked | Ask the existing phone assistant to open Skyfall Voice. Say “Skyfall wake up”, then “open Clock”. | The launcher enters standby, hears the wake phrase and opens the app without a tap. |
+| Paused | Say “pause”, then “open Clock”, then “Skyfall wake up”. | The unrelated command is ignored. The wake phrase restores listening. |
+| Muted | Start a harmless pending confirmation. Say “mute”. Ask the existing assistant to open Skyfall Voice and wake it. Say “confirm”. | The original action cannot run. The mic was off until the external launch. |
+| Stopped or idle for five minutes | Use the external voice launch again. | A fresh session starts. No old instruction runs. |
+| Screen off | Turn the screen off during a request. Attempt voice launch while locked. Unlock through the participant’s normal access method and retry. | The old session ends. No action runs behind the lock. Record any physical help required to unlock as a separate barrier. |
+| Recognition interrupted | On a test device, interrupt connectivity or temporarily occupy the mic. Restore the service and try “read screen”. | Listening returns with no duplicate commands. If permission was revoked, the app explains that Android must restore it. |
+| Missing assistant or shortcut support | Try external voice launch from mute and stop. | Record a blocked recovery even if the on-screen Resume button works. |
+
+## Sprint 2 — Everyday use
+
+Run from a clean session. Use test contacts and a blank, unsent draft. Do not place calls, send messages, buy anything or place trades during these checks.
+
+1. Say “open Clock”, “read screen”, then “tap” and the number of a safe tab. Verify the resulting screen by voice. Record the number and the actual result, since gesture dispatch alone cannot prove success.
+2. Open a notes app. Find the editable field by voice, then say “dictate”, “meet at five”, “replace five with six”, “read draft”, “finish dictation” and “confirm”. Verify the text and correct any error without a keyboard.
+3. Say “back”, “home”, “recent apps” and “open Clock”. Deliberately ask for an unavailable label, then recover with “read screen”.
+4. Repeat a task with the participant’s preferred assistive technology. Record spoken feedback conflicts and any need to see a visual grid. Never treat grid success as evidence of independent nonvisual access.
+
+## Sprint 3 — Participant review and release decision
+
+Invite people who cannot use touch. Obtain informed consent, support their normal speech pace and assistive setup, and let them stop at any time. Avoid storing recordings, names, phone numbers, messages or screenshots. A helper may intervene whenever needed. Mark each intervention and retest independently after fixing the cause.
+
+Use one row per participant, device, case and attempt. Record **independent**, **assisted**, **blocked** or **not tested**. Track elapsed time, recognition retries, wrong actions, help needed, recovery method and the participant’s own assessment. Use a pseudonymous ID. Keep completed records outside the public repository.
+
+| ID | Device and OS | Case | Attempt | Outcome | Seconds | Retries | Error or barrier | Assistance | Recovery | Feedback |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | | | | |
+
+**Release gate** — For every participant on each claimed supported setup, require two consecutive independent completions of each everyday and recovery case. Track setup and unlocking limitations separately and disclose them. Any stranded participant, unintended action or untested required case blocks sign-off. Fix the issue and repeat the affected cases. A group average cannot override a blocked result. Do not publish until the release owner reviews this evidence.
+
+## Preparing a test build
+
+Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Keep the test keystore, credentials and any backup outside Git and outside the release assets. The signing script expects a PKCS12 test keystore named `test.p12` with alias `skyfall-test` and its password in a private file named `password` in `SKYFALL_TEST_KEY_DIR` (default `~/.android/skyfall-preview`).
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleRelease -Pskyfall.versionName=1.1.0-rc.1 -Pskyfall.versionCode=2
+./scripts/sign-test-apk.sh
+```
+
+The script verifies the signature and writes the APK and SHA-256 checksum to `dist/`. Attach those two files to a **draft** release. The test identity is distinct from a development debug certificate. Android will refuse an in-place update from a differently signed installation with the same package name. Use a separate test device to avoid losing existing app data.

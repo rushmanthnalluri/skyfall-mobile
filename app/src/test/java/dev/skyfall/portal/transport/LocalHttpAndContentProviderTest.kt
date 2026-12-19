@@ -32,8 +32,22 @@ class LocalHttpAndContentProviderTest {
         context = ApplicationProvider.getApplicationContext()
         ConfigStore.initForTesting(context.getSharedPreferences("test_prefs", Context.MODE_PRIVATE))
         ConfigStore.resetToDefaults()
+        ConfigStore.developerMode = true
         TriggerEngine.initForTesting(context.filesDir, context)
         provider = Robolectric.setupContentProvider(SkyfallContentProvider::class.java, "dev.skyfall.portal")
+    }
+
+    @Test
+    fun `developer mode off also blocks the adb shell`() {
+        ConfigStore.developerMode = false
+        val uri = Uri.parse("content://dev.skyfall.portal/auth_token")
+        try {
+            ShadowBinder.setCallingUid(Process.SHELL_UID)
+            assertTrue(runCatching { provider.query(uri, null, null, null, null) }.exceptionOrNull() is SecurityException)
+            assertTrue(runCatching { provider.insert(uri, ContentValues()) }.exceptionOrNull() is SecurityException)
+        } finally {
+            ShadowBinder.setCallingUid(Process.myUid())
+        }
     }
 
     @Test

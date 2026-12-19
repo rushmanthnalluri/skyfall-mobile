@@ -1,7 +1,6 @@
 package dev.skyfall.portal.voice
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.content.Intent
 import androidx.core.content.edit
@@ -33,14 +32,8 @@ class VoiceActivity : AppCompatActivity() {
 
     private fun setupHandsFree() {
         val prefs = Profile.prefs(this)
-        val entry = ComponentName(this, VoiceLauncherActivity::class.java)
-        ui.voiceLauncher.isChecked = packageManager.getComponentEnabledSetting(entry) ==
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        ui.voiceLauncher.setOnClickListener {
-            val state = if (ui.voiceLauncher.isChecked) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            packageManager.setComponentEnabledSetting(entry, state, PackageManager.DONT_KILL_APP)
-        }
+        ui.voiceLauncher.isChecked = VoiceShortcut.enabled(this)
+        ui.voiceLauncher.setOnClickListener { VoiceShortcut.set(this, ui.voiceLauncher.isChecked) }
         ui.voiceAwake.isChecked = prefs.getBoolean("voiceAwake", false)
         ui.voiceAwake.setOnClickListener { prefs.edit { putBoolean("voiceAwake", ui.voiceAwake.isChecked) } }
         permissionToggles().forEachIndexed { index, toggle ->

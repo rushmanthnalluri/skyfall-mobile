@@ -21,6 +21,7 @@ internal class Session(
     private val onStop: () -> Unit,
 ) {
     private val phone = Phone(service)
+    private val tutorial = FirstSession(Profile.prefs(service).getBoolean("triedVoice", false))
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val approval = Approval(SystemClock::elapsedRealtime)
@@ -62,8 +63,25 @@ internal class Session(
         speech.enable(voice)
         resetTimer()
         if (paused) reply("Say Skyfall wake up to start, or stop to close.")
-        else if (goal == null) reply("Skyfall ready. Say help for commands.")
+        else if (goal == null) reply(tutorial.welcome())
         else main.postDelayed({ if (!closed && epoch == 0) input("task $goal") },900)
+    }
+
+    /** An explicit Android launcher invocation brings a muted session back in standby only. */
+    fun recover(): Boolean {
+        if (!voice || closed || !phone.ready()) return false
+        if (!muted && !standby) return true
+        reset()
+        history.finish()
+        grid.hide()
+        pill.dismissEditor()
+        muted = false
+        standby = true
+        pill.mic(true, false)
+        speech.enable(true)
+        resetTimer()
+        reply("Microphone on. Say Skyfall wake up or stop.")
+        return true
     }
 
     private fun resetTimer() {
@@ -96,7 +114,7 @@ internal class Session(
             if (isWakePhrase(raw)) {
                 standby = false
                 resetTimer()
-                reply("Ready. Say help for commands.")
+                reply(tutorial.welcome())
             }
             return
         }
@@ -124,7 +142,12 @@ internal class Session(
                 }
                 speech.enable(!muted)
                 pill.mic(true, muted)
-                pill.show(if (muted) "Muted  ·  tap Resume" else "Listening")
+                if (muted) {
+                    val guidance = if (VoiceShortcut.enabled(service)) service.getString(dev.skyfall.portal.R.string.voice_return)
+                        else "Mic off. Use Resume, or reopen Skyfall to start a new session."
+                    pill.show(guidance)
+                    speech.say(guidance)
+                } else pill.show("Listening")
                 return
             }
             "cancel", "never mind" -> { grid.hide(); return end("Cancelled") }
@@ -291,8 +314,9 @@ internal class Session(
             }
             val pages = screen.reading(readingText)
             val content = pages.getOrNull(page) ?: return end(if (page == 0) "Nothing readable." else "End of page.")
-            val hint = if (page < pages.lastIndex) ". Say read more." else ""
-            return end(content + hint, "Read screen")
+            val hint = if (page < pages.lastIndex) ". Say read more." else "."
+            val guide = if (!readingText && page == 0) tutorial.afterReading(screen) else ""
+            return end(content + hint + guide, "Read screen")
         }
         if (step.op in setOf(Op.DICTATE, Op.APPEND, Op.CLEAR)) {
             val target = screen.resolve(Step(Op.TYPE))
@@ -337,7 +361,12 @@ internal class Session(
         async({ phone.execute(step,screen,bounds,gesture) }) { success ->
             if (!success) return@async end("Action failed. Check the screen.")
             history.add("${step.op}$id · dispatched")
-            val run = task ?: return@async end("Done.")
+            val run = task
+            if (run == null) {
+                val response = tutorial.dispatched(step, screen)
+                if (tutorial.finished() && step.op == Op.TAP) Profile.prefs(service).edit { putBoolean("triedVoice", true) }
+                return@async end(response, "Dispatched")
+            }
             run.performed.add(step)
             busy = true
             val ticket = epoch

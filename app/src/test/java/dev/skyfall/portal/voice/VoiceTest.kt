@@ -106,6 +106,23 @@ class VoiceTest {
         assertEquals(Planner.decode(1,open), Planner.decode(2,gemini))
     }
 
+    @Test fun firstSessionFollowsTheWindowThatWasRead() {
+        val tutorial = FirstSession(false)
+        assertTrue(tutorial.welcome().contains("Clock"))
+        val app = Step(Op.APP, "clock")
+        assertTrue(tutorial.dispatched(app, null).contains("read screen"))
+        val node = UiNodeElement(4,"Button","clock","tab","Timer","","",UiBounds(0,0,40,40),
+            true,false,false,false,false,false,true,false,false,true,true,NodeCategory.CLICKABLE)
+        val screen = Screen("clock", 1, listOf(node), emptyList())
+        assertTrue(tutorial.afterReading(screen).contains("number"))
+        val tap = Step(Op.TAP, target = 4)
+        tutorial.dispatched(tap, screen.copy(window = 2))
+        assertFalse(tutorial.finished())
+        tutorial.dispatched(tap, screen)
+        assertTrue(tutorial.finished())
+        assertFalse(tutorial.welcome().contains("Clock"))
+    }
+
     @Test fun labelsMustResolveUniquelyAndEditsRequireFocus() {
         val node = UiNodeElement(1,"Button","app","id","Send","","",UiBounds(10,10,90,90),
             true,false,false,false,false,false,true,false,false,true,true,NodeCategory.CLICKABLE)

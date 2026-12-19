@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -23,11 +24,24 @@ import androidx.core.content.ContextCompat
 import dev.skyfall.portal.R
 import dev.skyfall.portal.core.StateHub
 
+internal object VoiceShortcut {
+    fun enabled(context: Context) = context.packageManager.getComponentEnabledSetting(
+        ComponentName(context, VoiceLauncherActivity::class.java)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    fun set(context: Context, enabled: Boolean) {
+        val state = if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        context.packageManager.setComponentEnabledSetting(
+            ComponentName(context, VoiceLauncherActivity::class.java), state, PackageManager.DONT_KILL_APP)
+    }
+}
+
 /** Active only after a visible start. No command text is accepted from external intents. */
 internal object Sessions {
     private var active: Session? = null
     fun stop() { active?.close() }
     fun running() = active != null
+    fun recover() = active?.recover() == true
 
     fun launch(context: Context, goal: String?, standby: Boolean = false, onStop: () -> Unit) {
         val bridge = StateHub.accessibilityService
@@ -119,7 +133,7 @@ class AssistActivity : VoiceStartActivity() {
 class VoiceLauncherActivity : VoiceStartActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        if (intent.action != Intent.ACTION_MAIN || Sessions.running()) finish()
+        if (intent.action != Intent.ACTION_MAIN || !VoiceShortcut.enabled(this)) finish()
     }
 }
 
@@ -130,16 +144,19 @@ open class VoiceStartActivity : Activity() {
         if (isFinishing || requested) return
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             message("Unlock your phone first.")
-        } else if (Sessions.running()) {
+        } else if (Sessions.running() && this !is VoiceLauncherActivity) {
             Sessions.stop()
         } else if (!StateHub.isAccessibilityReady() || !Profile.prefs(this).getBoolean("configured",false)) {
-            startActivity(Intent(this,VoiceActivity::class.java))
+            startActivity(Intent(this, dev.skyfall.portal.ui.MainActivity::class.java))
         } else if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             message("Install or enable a speech recognition service. Typed tasks remain available.")
         } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requested = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1)
             return
+        } else if (this is VoiceLauncherActivity && Sessions.running()) {
+            // The launcher can restart a muted voice session, never a typed-only task.
+            if (Sessions.recover()) moveTaskToBack(true)
         } else {
             runCatching {
                 val start = Intent(this, VoiceMicService::class.java)

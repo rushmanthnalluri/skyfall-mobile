@@ -1,5 +1,7 @@
 # Reverse Uplink & WebRTC Streaming
 
+Enable **Developer Mode** on the Skyfall home screen before using these controls. It is off by default. Turning it off disconnects clients and rotates the local bearer token.
+
 Enable **Reverse Uplink** on Skyfall's dashboard or Settings screen to keep devices reachable behind NAT or cellular networks.
 
 ## Headers Sent on Outbound Handshake

@@ -129,8 +129,27 @@ object ConfigStore {
             notifyListeners()
         }
 
+    var developerMode: Boolean
+        get() = prefs.getBoolean("developer_mode", false)
+        set(value) {
+            val edit = prefs.edit().putBoolean("developer_mode", value)
+            if (!value) {
+                edit.putBoolean(KEY_REVERSE_ENABLED, false)
+                    .putBoolean(KEY_RECONNECT_AFTER_RESTART, false)
+                    .putBoolean(KEY_NO_A11Y_MODE, false)
+                    .putBoolean(KEY_SMS_GATEWAY, false)
+                    .putBoolean(KEY_LOCATION_SHARING, false)
+                    .putBoolean(KEY_AUTO_ACCEPT_SCREEN_SHARE, false)
+                    .putBoolean(KEY_AUTO_ACCEPT_INSTALL, false)
+                    .putBoolean(KEY_KEEP_AWAKE, false)
+                    .putString(KEY_AUTH_TOKEN, generateSecureToken())
+            }
+            edit.apply()
+            notifyListeners()
+        }
+
     var overlayEnabled: Boolean
-        get() = prefs.getBoolean(KEY_OVERLAY_ENABLED, true)
+        get() = prefs.getBoolean(KEY_OVERLAY_ENABLED, false)
         set(value) {
             prefs.edit().putBoolean(KEY_OVERLAY_ENABLED, value).apply()
             notifyListeners()
@@ -158,7 +177,7 @@ object ConfigStore {
         }
 
     var httpServerEnabled: Boolean
-        get() = prefs.getBoolean(KEY_HTTP_ENABLED, true)
+        get() = developerMode && prefs.getBoolean(KEY_HTTP_ENABLED, true)
         set(value) {
             prefs.edit().putBoolean(KEY_HTTP_ENABLED, value).apply()
             notifyListeners()
@@ -172,7 +191,7 @@ object ConfigStore {
         }
 
     var wsServerEnabled: Boolean
-        get() = prefs.getBoolean(KEY_WS_ENABLED, true)
+        get() = developerMode && prefs.getBoolean(KEY_WS_ENABLED, true)
         set(value) {
             prefs.edit().putBoolean(KEY_WS_ENABLED, value).apply()
             notifyListeners()
@@ -186,14 +205,14 @@ object ConfigStore {
         }
 
     var noAccessibilityMode: Boolean
-        get() = prefs.getBoolean(KEY_NO_A11Y_MODE, false)
+        get() = developerMode && prefs.getBoolean(KEY_NO_A11Y_MODE, false)
         set(value) {
             prefs.edit().putBoolean(KEY_NO_A11Y_MODE, value).apply()
             notifyListeners()
         }
 
     var reverseEnabled: Boolean
-        get() = prefs.getBoolean(KEY_REVERSE_ENABLED, false)
+        get() = developerMode && prefs.getBoolean(KEY_REVERSE_ENABLED, false)
         set(value) {
             prefs.edit().putBoolean(KEY_REVERSE_ENABLED, value).apply()
             notifyListeners()
@@ -225,42 +244,42 @@ object ConfigStore {
     }
 
     var reconnectAfterRestart: Boolean
-        get() = prefs.getBoolean(KEY_RECONNECT_AFTER_RESTART, false)
+        get() = developerMode && prefs.getBoolean(KEY_RECONNECT_AFTER_RESTART, false)
         set(value) {
             prefs.edit().putBoolean(KEY_RECONNECT_AFTER_RESTART, value).apply()
             notifyListeners()
         }
 
     var keepScreenAwake: Boolean
-        get() = prefs.getBoolean(KEY_KEEP_AWAKE, false)
+        get() = developerMode && prefs.getBoolean(KEY_KEEP_AWAKE, false)
         set(value) {
             prefs.edit().putBoolean(KEY_KEEP_AWAKE, value).apply()
             notifyListeners()
         }
 
     var smsGatewayEnabled: Boolean
-        get() = prefs.getBoolean(KEY_SMS_GATEWAY, false)
+        get() = developerMode && prefs.getBoolean(KEY_SMS_GATEWAY, false)
         set(value) {
             prefs.edit().putBoolean(KEY_SMS_GATEWAY, value).apply()
             notifyListeners()
         }
 
     var locationSharingEnabled: Boolean
-        get() = prefs.getBoolean(KEY_LOCATION_SHARING, false)
+        get() = developerMode && prefs.getBoolean(KEY_LOCATION_SHARING, false)
         set(value) {
             prefs.edit().putBoolean(KEY_LOCATION_SHARING, value).apply()
             notifyListeners()
         }
 
     var autoAcceptScreenShare: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_ACCEPT_SCREEN_SHARE, false)
+        get() = developerMode && prefs.getBoolean(KEY_AUTO_ACCEPT_SCREEN_SHARE, false)
         set(value) {
             prefs.edit().putBoolean(KEY_AUTO_ACCEPT_SCREEN_SHARE, value).apply()
             notifyListeners()
         }
 
     var autoAcceptInstall: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_ACCEPT_INSTALL, false)
+        get() = developerMode && prefs.getBoolean(KEY_AUTO_ACCEPT_INSTALL, false)
         set(value) {
             prefs.edit().putBoolean(KEY_AUTO_ACCEPT_INSTALL, value).apply()
             notifyListeners()

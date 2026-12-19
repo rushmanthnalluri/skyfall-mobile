@@ -2,10 +2,11 @@
 
 ## One-time setup
 
-1. Open **Run task** on the dashboard. Select **Enable accessibility**, turn on **Skyfall Portal Bridge** in Android settings, then return.
-2. Leave **Local commands only** selected to use navigation, dictation, calls and SMS without an AI key. Select **Start voice** and grant microphone access. Wait for **Listening**, then say “open Clock” and “read screen”. Say “stop” to end the session.
-3. Under **Hands-free access**, choose the options you need. Each switch takes effect independently. **Keep the screen awake** applies to the next voice session. Contact lookup, calls, SMS, keeping the screen awake and the extra launcher entry are off by default.
-4. For an optional voice launch, enable **Add Skyfall Voice to the launcher**. Keep your existing wake-word assistant as the default. Ask it to “open Skyfall Voice” on the unlocked phone. Once Skyfall announces standby, say **“Skyfall wake up”**. Support for launching a second app icon by name varies across Android assistants and launchers.
+1. On **Try voice control**, choose **Allow accessibility**. Read the disclosure and select **Skyfall Portal Bridge** in Android settings. Allow it and return to Skyfall.
+2. Allow the microphone while using the app. No provider, pairing code, notification access or separate display overlay permission is needed. **Android speech recognition may process your audio online.** If the phone restricts sideloaded apps, review Android’s security guidance with someone you trust before proceeding.
+3. Wait for **Listening** and say “open Clock”, then “read screen”. Choose a safe tab such as Timer. Say “tap” followed by its spoken number. Use “read screen” to verify the result. If Clock is missing, try another installed app by its launcher name.
+4. Enable the **Skyfall Voice** shortcut on the home screen to try hands-free recovery. Keep your existing wake-word assistant as the default. Ask it to “open Skyfall Voice” on the unlocked phone. When Skyfall announces standby, say **“Skyfall wake up”**. The launcher never accepts a command from another app. The shortcut starts the mic in standby after a stop or a mute, and discards pending requests on recovery. Support varies across Android assistants and launchers.
+5. Optional settings for contacts, calls, SMS, keeping the screen awake and AI are in **Voice settings and optional AI tasks**. They are off by default.
 
 Alternatively, use the **Skyfall Voice** Quick Settings tile, the dashboard or Android's assistant gesture. The gesture requires selecting Skyfall under **Default assistant settings**, which can replace the previous assistant's wake word. Android setup, unlocking, security checks and permission prompts may require a helper or another accessible input method.
 
@@ -15,7 +16,7 @@ Alternatively, use the **Skyfall Voice** Quick Settings tile, the dashboard or A
 | --- | --- |
 | “Pause” | Cancels pending work and enters standby. The microphone stays active. |
 | “Skyfall wake up” | Resumes listening for commands during standby. |
-| “Mute” | Cancels pending work and turns off recognition. Tap **Resume** to restore it. Use “pause” when you need voice-only recovery. |
+| “Mute” | Cancels pending work and turns off recognition. Use the enabled shortcut through your existing assistant, or tap **Resume**. The Skyfall wake phrase alone cannot reactivate a muted microphone. |
 | “Move” | Moves the floating panel between the top and bottom of the display. |
 | “Repeat”, “help”, “cancel” | Repeats the last reply, gives contextual help or cancels the current request. |
 | “Stop” | Closes the session. Screen off, Accessibility shutdown or five minutes without input also end it. |
@@ -57,7 +58,7 @@ Each gesture requires “confirm” and dismisses the grid after dispatch. If th
 
 ## Multi-step tasks
 
-1. Under **Run task** select OpenAI, Gemini or **Compatible / Studio**. Enter a model ID supported by your account and an API key if required. Custom endpoints take a full OpenAI Chat Completions URL. HTTPS is required except on localhost or 127.0.0.1. Redirects are disabled. Keys are encrypted with Android Keystore. Saving **Local commands only** forgets the stored provider key.
+1. Under **Voice settings and optional AI tasks** select OpenAI, Gemini or **Compatible / Studio**. Enter a model ID supported by your account and an API key if required. Custom endpoints take a full OpenAI Chat Completions URL. HTTPS is required except on localhost or 127.0.0.1. Redirects are disabled. Keys are encrypted with Android Keystore. Saving **Commands without an AI provider** forgets the stored provider key.
 2. Set a limit from 1 to 25. Keep screenshots off initially. Save settings. Start voice and say “task open Maps and find a nearby café” without a pause after “task”, or type the request and select **Run task**. Typed runs use the panel's Type button for confirmations and do not open the microphone.
 3. Skyfall reads the active app's controls and asks for one action at a time. The phone runs the loop. Inference runs wherever your provider is hosted. Opening apps, swiping and navigation can proceed automatically. Each planned tap or edit requires “confirm” or “cancel”. A clarification question accepts a spoken or typed response. When the planner is waiting for an answer or confirmation, say “change plan” followed by a correction to replace the pending action. Approval expires in 45 seconds, or 90 seconds for long text, and is discarded if the observed screen changes.
 4. Review the last 30 runs under **Task history**. The journal records the provider mode, time, action types, control numbers and outcomes. It omits goals, dictated text, screenshots, credentials and provider replies. Stop the active session before clearing history.
@@ -87,7 +88,7 @@ Set the phone endpoint to `http://127.0.0.1:8899/v1/chat/completions` and select
 
 AI requests include the goal, clarification, recent actions, foreground package, visible text and controls. Vision adds a full PNG, potentially including overlays, notifications and other apps. Use the optional image mode only with a trusted vision-capable provider. Android 11+ supports accessibility screenshots. Older versions may require projection consent. Do not use private apps, credentials, security prompts or lock screens. Detected password screens and selected system windows block inspection, but the accessibility tree cannot identify every sensitive screen.
 
-Voice and task settings are separate from the existing portal's remote APIs. Disable unneeded servers and remote connections, and secure the portal token. The planner cannot invoke arbitrary portal methods. It can propose only app launch, indexed tap, focused text replacement, swipe, home, back, clarification or completion. The engine rejects stale plans, unsupported actions, repeated identical actions and exhausted budgets. A stop cancels pending requests and callbacks. It cannot undo an action already dispatched.
+Leave **Developer Mode** off unless you use desktop automation. Turning it off stops the remote connections and rotates the local bearer token. The planner cannot invoke arbitrary portal methods. It can propose only app launch, indexed tap, focused text replacement, swipe, home, back, clarification or completion. The engine rejects stale plans, unsupported actions, repeated identical actions and exhausted budgets. A stop cancels pending requests and callbacks. It cannot undo an action already dispatched.
 
 ## Device acceptance checks
 

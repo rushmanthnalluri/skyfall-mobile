@@ -1,0 +1,34 @@
+<resources>
+    <string name="home_brand">SKYFALL</string>
+    <string name="home_heading">Try voice control</string>
+    <string name="home_intro">Open an app, hear what you can tap and choose a control by number. No AI account needed.</string>
+    <string name="home_bridge">1 of 2   ·   Allow accessibility</string>
+    <string name="home_mic">2 of 2   ·   Allow microphone</string>
+    <string name="home_ready">Ready to listen</string>
+    <string name="home_start">Start voice</string>
+    <string name="home_stop">Stop voice</string>
+    <string name="home_mic_settings">Open microphone settings</string>
+    <string name="home_privacy">Android speech recognition may send audio online, even when AI tasks are off.</string>
+    <string name="home_example">Your first three commands</string>
+    <string name="home_clock">1.   “Open Clock”</string>
+    <string name="home_read">2.   “Read screen”</string>
+    <string name="home_tap">3.   “Tap” and a number you heard</string>
+    <string name="home_hint">Wait for Listening between commands. Try a tab like Timer. Say “stop” to finish.</string>
+    <string name="home_return">Restart without touching the screen</string>
+    <string name="home_launcher">Enable the Skyfall Voice shortcut</string>
+    <string name="home_shortcut">On an unlocked phone, ask your existing assistant to “open Skyfall Voice”, then say “Skyfall wake up”. Try this now to check compatibility.</string>
+    <string name="home_recover">“Pause” keeps the microphone on for “Skyfall wake up”. After mute, stop or screen off, use the shortcut. You may need help unlocking or granting permissions.</string>
+    <string name="voice_options">Voice settings and optional AI tasks</string>
+    <string name="developer_open">Developer Mode</string>
+    <string name="developer_active">Developer Mode is on</string>
+    <string name="developer_header">Developer Mode · v%1$s</string>
+    <string name="developer_explain">This enables ADB control and your selected local servers. Paired clients can read the screen and control the phone. Only enable this for trusted development tools. Voice works without it.</string>
+    <string name="developer_enable">Enable Developer Mode</string>
+    <string name="disable_developer">Disconnect and turn off Developer Mode</string>
+    <string name="home_access_title">Allow Skyfall to read controls</string>
+    <string name="home_access_help">Android Accessibility lets Skyfall read visible text and perform taps, swipes and text changes for you. This may include private information. In Accessibility, choose Skyfall Portal Bridge and allow it, then come back. You may need help with this step.</string>
+    <string name="home_open_access">Open Accessibility</string>
+    <string name="home_mic_denied">Voice needs microphone access. In Permissions, select Microphone and allow it while using the app.</string>
+    <string name="home_service">Install or enable Android speech recognition before starting voice.</string>
+    <string name="voice_return">Mic off. Use Resume or ask your assistant to open Skyfall Voice.</string>
+</resources>

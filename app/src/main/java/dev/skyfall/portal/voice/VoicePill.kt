@@ -101,14 +101,18 @@ internal class VoicePill(private val context: Context, private val command: (Str
         editor.requestFocus()
         editor.postDelayed({ context.getSystemService(InputMethodManager::class.java).showSoftInput(editor,0) },180)
     }
-    private fun submit() {
-        val text = editor.text.toString().trim()
+    fun dismissEditor() {
+        if (!editing) return
         editor.setText("")
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(editor.windowToken,0)
         editor.visibility = View.GONE
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         type.setText(R.string.voice_type)
         wm.updateViewLayout(root,params)
+    }
+    private fun submit() {
+        val text = editor.text.toString().trim()
+        dismissEditor()
         root.postDelayed({ command(text) },350)
     }
     fun close() { runCatching { wm.removeView(root) } }

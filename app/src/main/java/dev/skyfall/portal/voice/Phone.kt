@@ -159,6 +159,13 @@ internal class Phone(val service: SkyfallAccessibilityService) {
         val matches = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
             .filter { it.activityInfo.packageName == name || appLabel(it.loadLabel(pm).toString()) == wanted }
             .map { it.activityInfo.packageName }.distinct()
+        if (matches.isEmpty() && wanted == "clock") {
+            return runCatching {
+                service.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+        }
         val pkg = matches.singleOrNull() ?: throw VoiceProblem("Say open and the exact app name.")
         val intent = pm.getLaunchIntentForPackage(pkg) ?: return false
         if (!ready()) return false

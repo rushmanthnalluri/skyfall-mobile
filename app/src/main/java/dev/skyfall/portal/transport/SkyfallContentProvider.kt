@@ -27,6 +27,7 @@ class SkyfallContentProvider : ContentProvider() {
 
     // Export is necessary for adb shell, but other apps must not read the portal token.
     private fun enforceLocalCaller() {
+        if (!ConfigStore.developerMode) throw SecurityException("Enable Developer Mode in Skyfall first")
         val uid = Binder.getCallingUid()
         if (uid != Process.myUid() && uid != Process.SHELL_UID && uid != 0) {
             throw SecurityException("Only Skyfall and the device shell can use this provider")

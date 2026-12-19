@@ -1,7 +1,7 @@
 <resources>
     <string name="voice_skyfall_assistant">SKYFALL   /   ASSISTANT</string>
     <string name="voice_title">Voice &amp; tasks</string>
-    <string name="voice_audio_disclosure">Voice uses Android speech services, which may send audio to their provider. Say “help” for examples, “cancel” to end a task, or “stop” to close. Mute turns off listening until you tap Resume.</string>
+    <string name="voice_audio_disclosure">Voice uses Android speech services, which may send audio to their provider. Say “help” for examples, “cancel” to end a task, or “stop” to close. After mute or stop, use the Skyfall Voice shortcut to restart.</string>
     <string name="voice_enable_accessibility">Enable accessibility</string>
     <string name="voice_start_voice">Start voice</string>
     <string name="voice_default_assistant_settings">Default assistant settings</string>

@@ -1,5 +1,7 @@
 # Skyfall Local API
 
+Enable **Developer Mode** on the Skyfall home screen before using these controls. It is off by default. Turning it off disconnects clients and rotates the local bearer token.
+
 Skyfall exposes three local control surfaces on-device:
 
 1. **HTTP/1.1 Server** (default port `8080`, bound to `127.0.0.1`)

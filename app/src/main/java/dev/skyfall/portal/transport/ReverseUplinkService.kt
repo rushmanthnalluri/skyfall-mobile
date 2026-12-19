@@ -198,7 +198,7 @@ class ReverseUplinkService : Service() {
 
     private fun handleIncomingMessage(webSocket: WebSocket, text: String) {
         rpcExecutor.execute {
-            if (webSocket !== activeSocket || !isConnected || destroyed.get()) return@execute
+            if (!ConfigStore.reverseEnabled || webSocket !== activeSocket || !isConnected || destroyed.get()) return@execute
             val json = runCatching { JSONObject(text) }.getOrNull() ?: return@execute
             val id = if (json.has("id") && !json.isNull("id")) json.get("id") else null
             val method = json.optString("method")
@@ -227,7 +227,7 @@ class ReverseUplinkService : Service() {
 
     private fun forwardEvent(event: DeviceEvent) {
         val sock = activeSocket ?: return
-        if (!isConnected) return
+        if (!isConnected || !ConfigStore.reverseEnabled) return
         runCatching {
             sock.send(event.toRpcEnvelope().toString())
         }

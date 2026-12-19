@@ -1,18 +1,26 @@
-# Skyfall
+# Skyfall Mobile
 
-**Autonomous Android Device Portal, Real-Time Accessibility HUD & Remote Control Plane**
+Use your Android phone by voice. Open an app, hear its controls, choose a number and dictate or correct a message. Basic commands work without an AI account. **Android speech recognition may send audio online**, even with AI tasks off.
 
-Skyfall is an original Kotlin Android automation portal paired with a zero-dependency Python SDK, CLI, and live **Skyfall Studio** web control deck. It exposes local, ADB, and outbound reverse-WebSocket interfaces for inspecting live UI hierarchies, rendering color-coded interactive bounding-box overlays, injecting touch gestures and UTF-8 keyboard input, streaming screens over WebRTC, inspecting deep links, and running event-driven automation triggers.
+## Try voice control
 
-## Voice control and on-device task runner
+**Testing status** — A signed test build is being evaluated. There is no public release yet. When published, the installer will be on [GitHub Releases](https://github.com/rushmanthnalluri/skyfall-mobile/releases). Testers with the signed APK can install it on an Android 8.0 or newer test phone. Check the supplied SHA-256 checksum and only use builds from a trusted source.
 
-Open **Run task** to enable the accessibility bridge and configure voice. Local commands such as “open Clock”, “show numbers”, “tap five” and “read screen” need no AI key. Use the voice grid for controls without accessible labels. Say “stop” to close the session when listening.
+1. On the first screen, allow **Skyfall Portal Bridge** in Android Accessibility so Skyfall can read and operate controls. Return to Skyfall and allow the microphone. Setup, security prompts and unlocking may require another accessible input or help.
+2. When Skyfall is listening, say **“Open Clock”**, then **“Read screen”**. Listen for a safe control such as a Timer tab. Say **“Tap”** followed by the number you heard. Numbers vary by device.
+3. Say **“pause”** to keep the mic available for **“Skyfall wake up”**. Say **“stop”** to close.
 
-For hands-free use, enable the optional **Skyfall Voice** launcher entry and ask a compatible Android assistant to open it. Say “Skyfall wake up”, then try “call Alex”, “dictate” or “show grid” followed by “drag seven to nine”. Calls and SMS have separate opt-ins and spoken confirmations.
+### Check your restart path before relying on it
 
-Say “order food” or “stock quote” for guided preparation and lookup. For longer tasks, connect Gemini, OpenAI, an OpenAI-compatible endpoint or the optional Studio relay. The phone plans one step at a time with the selected provider and asks for confirmation before AI taps and text changes. See the [voice setup, command reference and privacy guide](docs/voice.md) before enabling screenshots or sharing screen data.
+Enable **Skyfall Voice** on the home screen. On an unlocked phone, ask a compatible existing Android assistant to **“open Skyfall Voice”**. Wait for standby, then say **“Skyfall wake up”**. Test this after mute, stop and screen off. Skyfall cannot hear its own wake phrase when the microphone is off. If your assistant cannot launch the shortcut, independent restart is unverified on that device.
 
----
+[Voice setup, corrections and privacy](docs/voice.md) · [Recovery test plan](docs/accessibility-testing.md)
+
+The numbered gesture grid is visual. Use your usual screen reader for full screen-reader functionality. Direct calls, SMS, contact lookup and provider-backed tasks are optional under **Voice settings and optional AI tasks**.
+
+## Developer Mode
+
+Desktop inspection and remote tools are off by default. Enable **Developer Mode** on the phone only for trusted tools. This permits ADB control and starts enabled loopback servers when the bridge is active. Turning the mode off disconnects the servers and rotates the local bearer token. No pairing or desktop tools are required for voice.
 
 ## Architecture
 
@@ -80,7 +88,7 @@ Say “order food” or “stock quote” for guided preparation and lookup. For
 
 ---
 
-## Quick Start
+## Developer setup
 
 ### 1. Build & Install the Android App
 
@@ -92,7 +100,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n dev.skyfall.portal/.ui.MainActivity
 ```
 
-Enable **Skyfall Portal Bridge** in **Settings -> Accessibility**, and optionally grant **Display over other apps**, **Notification Access**, and **Skyfall Keyboard**.
+Enable **Developer Mode** on the home screen for the following tools. Grant only the permissions required by the features you plan to test.
 
 ### 2. Choose what Skyfall can show and share
 

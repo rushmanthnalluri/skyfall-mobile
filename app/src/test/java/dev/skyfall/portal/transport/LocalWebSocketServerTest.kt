@@ -32,6 +32,7 @@ class LocalWebSocketServerTest {
         ConfigStore.initForTesting(context.getSharedPreferences("ws_test_prefs", Context.MODE_PRIVATE))
         TriggerEngine.initForTesting(context.filesDir, context)
         ConfigStore.resetToDefaults()
+        ConfigStore.developerMode = true
         DeviceEventBus.bypassConfigFilterForTesting = false
     }
 

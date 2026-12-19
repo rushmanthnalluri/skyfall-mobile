@@ -94,6 +94,7 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ui.DeveloperActivity" android:exported="false" />
         <activity android:name=".voice.VoiceActivity" android:exported="false" />
         <activity android:name=".voice.VoiceStartActivity" android:exported="false"
             android:excludeFromRecents="true" android:theme="@style/Theme.Skyfall.Transparent" />

@@ -31,8 +31,12 @@ internal class Speech(
         handler.post {
             if (!closed) {
                 ready = true
-                if (result != TextToSpeech.SUCCESS) error("Speech output unavailable. Use Type.")
-                waiting?.let { say(it) }
+                if (result != TextToSpeech.SUCCESS) {
+                    waiting = null
+                    android.widget.Toast.makeText(context, "Speech output unavailable. Check Android text to speech.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                    resume(generation.toString())
+                } else waiting?.let { say(it) }
             }
         }
     }
@@ -115,7 +119,7 @@ internal class Speech(
                 } else if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
                     code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                     code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
-                    error("Mic paused. Check speech service and permission, then Resume.")
+                    error("Mic off. Check speech language and permissions. Reopen Skyfall Voice or use Resume.")
                     return
                 } else {
                     // The phone can temporarily lose network or microphone access. Retry only

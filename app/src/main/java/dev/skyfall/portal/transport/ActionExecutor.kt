@@ -52,6 +52,7 @@ object ActionExecutor {
         params: JSONObject,
         transport: TransportKind,
     ): ActionOutcome {
+        check(ConfigStore.developerMode) { "Developer Mode is off" }
         val method = normalizeMethod(methodRaw)
         return when (method) {
             "ping" -> ActionOutcome.JsonResult(
