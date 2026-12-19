@@ -178,3 +178,7 @@ python -m unittest discover -s tests -v
 # Studio viewer negotiation and cancellation with a simulated peer (Node 20+)
 node --test tests/studio_viewer.test.js
 ```
+
+## License
+
+Skyfall Mobile’s original code is available under the [Apache License 2.0](LICENSE). Third-party components, including the Gradle Wrapper and dependencies, remain under their own license terms.
