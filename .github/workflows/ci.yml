@@ -12,7 +12,7 @@ permissions:
 jobs:
   android:
     name: Android Build, Unit Tests & Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,7 +21,10 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Android SDK Platform 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest
       - name: Run Android Lint
@@ -43,3 +46,5 @@ jobs:
           python-version: '3.12'
       - name: Run Companion Unit Tests
         run: python -m unittest discover -s tests -v
+      - name: Test Studio viewer
+        run: node --test tests/studio_viewer.test.js
