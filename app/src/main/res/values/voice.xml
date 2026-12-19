@@ -31,4 +31,7 @@
     <string name="voice_messages">Send SMS after “confirm message”</string>
     <string name="voice_privacy">Calls and SMS use your mobile plan. Skyfall reads recipients and messages aloud. Anyone nearby can speak a confirmation. Leave these off to use the dialer and drafts.</string>
     <string name="voice_commands">Try “call Sam”, “text Sam saying see you soon”, “dictate”, “read text”, or “show grid” followed by “drag seven to nine”. Say “pause” and “Skyfall wake up” for hands-free standby.</string>
+    <string name="voice_draft">Keep a recoverable draft on this device</string>
+    <string name="voice_draft_detail">Keeps one encrypted copy of dictated text. Turning this off deletes the saved copy. Android speech recognition may still process audio online.</string>
+    <string name="voice_draft_error">Could not update draft storage. Check the setting and try again.</string>
 </resources>

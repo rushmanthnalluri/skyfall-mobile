@@ -22,6 +22,8 @@ internal class Session(
 ) {
     private val phone = Phone(service)
     private val restartPractice = RestartPractice()
+    private val recoveryCheck = RecoveryCheck(service)
+    private val draftStore = RecoverableDraftStore(service)
     private val tutorial = FirstSession(Profile.prefs(service).getBoolean("verifiedClockTab", false))
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -34,6 +36,8 @@ internal class Session(
     private var guided: GuidedTask? = null
     private var draft: Dictation? = null
     private var draftStamp: String? = null
+    private var applyingLocalDraft = false
+    private var draftSaveError = false
     private var pendingGesture: GridGesture? = null
     private val spokenTargets = SpokenTargets()
     private var readingStamp: String? = null
@@ -48,8 +52,11 @@ internal class Session(
     private var closed = false
     @Volatile private var epoch = 0
     private val history = Trajectory(service)
-    private val speech = Speech(service, { input(it, true) }, ::micFailed) {
-        if (!busy) pill.show(when {
+    private val speech = Speech(service, { input(it, true) }, ::micFailed,
+        micInterrupted = { recoveryCheck.observed(RecoveryCheck.Case.MIC) }) {
+        if (recoveryCheck.micReady()) {
+            reply(RecoveryCheck.REPORT_PROMPT)
+        } else if (!busy) pill.show(when {
             standby -> "Standby  ·  Say Skyfall wake up"
             guided != null -> "Listening  ·  $last"
             draft != null -> "Dictating  ·  Say finish dictation"
@@ -57,15 +64,20 @@ internal class Session(
             else -> "Listening  ·  Skyfall"
         })
     }
-    private val timeout = Runnable { close() }
+    private val timeout = Runnable {
+        if (voice) recoveryCheck.observed(RecoveryCheck.Case.IDLE)
+        close()
+    }
 
     fun start(goal: String?, paused: Boolean = false) {
         standby = paused
+        if (voice && paused) recoveryCheck.reopenedFromShortcut()
         pill.mic(voice,false)
         speech.enable(voice)
         resetTimer()
         if (paused) reply("Say Skyfall wake up to start, or stop to close.")
-        else if (goal == null) reply(welcome())
+        else if (goal == null) reply(if (recoveryCheck.awaitingAssistedReport())
+            RecoveryCheck.ASSISTED_PROMPT else welcome())
         else main.postDelayed({ if (!closed && epoch == 0) input("task $goal", false) },900)
     }
 
@@ -74,6 +86,7 @@ internal class Session(
         if (!voice || closed || !phone.ready()) return false
         if (!muted && !standby) return true
         if (muted) restartPractice.reopenedFromShortcut()
+        recoveryCheck.reopenedFromShortcut()
         clearReading()
         reset()
         history.finish()
@@ -89,9 +102,10 @@ internal class Session(
     }
 
     private fun welcome(): String =
-        if (VoiceShortcut.enabled(service) && RestartPractice.result(service) != RestartPractice.Result.NO_TOUCH_REPORTED) {
-            tutorial.welcome() + " Say practice restart to check recovery after mute."
-        } else tutorial.welcome()
+        tutorial.welcome() + if (VoiceShortcut.enabled(service) &&
+            RestartPractice.result(service) != RestartPractice.Result.NO_TOUCH_REPORTED) {
+            " Say practice restart to check recovery after mute."
+        } else ""
 
     private fun resetTimer() {
         main.removeCallbacks(timeout)
@@ -128,12 +142,17 @@ internal class Session(
         }
         val phrase = raw.trim().replaceFirst(Regex("^skyfall[, ]+", RegexOption.IGNORE_CASE), "")
         val command = normalize(phrase)
-        if (command in setOf("stop", "stop listening", "exit", "stop skyfall")) return close()
+        if (command in setOf("stop", "stop listening", "exit", "stop skyfall")) {
+            if (spoken) recoveryCheck.observed(RecoveryCheck.Case.STOP)
+            return close()
+        }
         if (standby && command != "toggle mic") {
-            if (isWakePhrase(raw)) {
+            if (spoken && isWakePhrase(raw)) {
                 standby = false
                 resetTimer()
-                if (spoken && restartPractice.wakeByVoice()) {
+                if (recoveryCheck.wokeByVoice()) {
+                    reply(RecoveryCheck.REPORT_PROMPT)
+                } else if (restartPractice.wakeByVoice()) {
                     reply("Did you reopen Skyfall without touch or help? Say no touch used, or I used help.")
                 } else reply(welcome())
             }
@@ -141,12 +160,31 @@ internal class Session(
         }
         resetTimer()
         if (voice && !muted && !pill.editing) speech.enable(true)
+        val availableForPractice = spoken && voice && !muted && !busy && !asking && !approval.waiting &&
+            !recipients.waiting && task == null && draft == null && guided == null && !pill.editing
+        val recoveryCase = RecoveryCheck.caseFor(command)
+        if (recoveryCase != null && availableForPractice) {
+            if (recoveryCase != RecoveryCheck.Case.MIC && !VoiceShortcut.enabled(service)) {
+                return reply("Enable the Skyfall Voice shortcut first and keep a backup way to control your phone.")
+            }
+            restartPractice.cancel()
+            return reply(recoveryCheck.begin(recoveryCase))
+        }
+        if (availableForPractice && command in setOf("report recovery no touch", "report recovery needed help")) {
+            val noTouch = command == "report recovery no touch"
+            val checked = recoveryCheck.report(noTouch)
+                ?: return reply("This recovery check did not reach the report step. Try practice restart again.")
+            return reply("Recorded: ${checked.spokenName}. " +
+                if (noTouch) "You reported recovery without touch or help."
+                else "You reported needing help. Keep a backup way to control your phone.")
+        }
         when (command) {
             "practice restart" -> if (!busy && !approval.waiting && !recipients.waiting &&
                 !asking && task == null && draft == null && guided == null && !pill.editing) {
                 if (!spoken || !voice || muted || !VoiceShortcut.enabled(service)) {
                     return reply("Enable the Skyfall Voice shortcut, then say practice restart while listening.")
                 }
+                recoveryCheck.cancel()
                 RestartPractice.save(service, null)
                 restartPractice.begin()
                 return reply("Keep a backup way to control your phone ready. When ready, say mute. " +
@@ -202,24 +240,40 @@ internal class Session(
                 return
             }
             "cancel", "never mind" -> {
+                recoveryCheck.cancel()
                 restartPractice.cancel()
                 grid.hide()
                 return end("Cancelled")
             }
+            "what can i do here", "help here" -> {
+                if (busy) return reply("Wait for the current command to finish.")
+                if (approval.waiting) return reply(reviewPrompt)
+                if (recipients.waiting) return reply(recipients.prompt())
+                if (guided != null) return reply(guided!!.prompt)
+                if (asking) return reply(last)
+                if (draft != null) return reply("A Skyfall draft is open. Say read draft, edit a sentence, save this for later, or finish dictation.")
+                return async({ phone.screen() }) { screen -> reply(ContextualHelp.describe(screen)) }
+            }
             "repeat" -> return reply(last)
             "help" -> return reply(when {
                 guided != null -> guided!!.prompt
-                draft != null -> "Say words, new line, comma, undo, delete last word, read draft, finish dictation or cancel."
+                draft != null -> "Say read draft, change the second sentence to new words, save this for later, or finish dictation."
                 recipients.waiting -> recipients.prompt()
                 approval.waiting -> reviewPrompt
-                else -> "Try open Maps, read screen, tap five, dictate, show grid, or call a contact. Say order food, stock quote, or task before an AI request. Say pause for standby or stop to finish. Say practice restart to check recovery after mute."
+                else -> "Try open Maps, read screen, tap five, dictate, show grid, or call a contact. Say order food, stock quote, or task before an AI request. Say pause for standby or stop to finish. Say what can I do here for suggestions. For recovery, say practice restart, practice restart stop, practice restart idle, practice restart screen off, or practice restart microphone."
             })
             "" -> return
         }
         restartPractice.cancel()
         if (command == "no" && !asking && draft == null && guided == null) { grid.hide(); return end("Cancelled") }
         if (busy) return
-        if (recipients.waiting) return answerDelivery(command)
+        if (recipients.waiting) {
+            if (command in setOf("spell the contact name", "spell contact name")) {
+                return try { reply(recipients.spellName()) }
+                catch (problem: VoiceProblem) { reply(problem.message ?: "Contact selection expired.") }
+            }
+            return answerDelivery(command)
+        }
         guided?.let { guide ->
             if (phrase.length > 200) return reply("Please give a shorter answer.")
             val request = guide.answer(phrase) ?: return reply(guide.prompt)
@@ -227,12 +281,67 @@ internal class Session(
             return startTask(request)
         }
         draft?.let { buffer ->
-            if (command != "finish dictation") return reply(buffer.edit(phrase))
+            if (command == "save this for later" || command == "save draft") {
+                if (!draftStore.enabled) return reply("Turn on recoverable drafts in Voice settings first. This draft is still open.")
+                if (buffer.text.isBlank()) return reply("Draft empty.")
+                val text = buffer.text
+                return draftOperation({
+                    val existing = draftStore.load()
+                    when {
+                        existing != null && existing != text -> "conflict"
+                        draftStore.save(text) -> "saved"
+                        else -> "failed"
+                    }
+                }) { result ->
+                    when (result) {
+                        "saved" -> end("Draft saved on this phone. Nothing was sent.")
+                        "conflict" -> reply("Another draft is already saved. This draft is still open. Say discard saved draft before saving this one.")
+                        else -> reply("Could not save the draft. It is still open.")
+                    }
+                }
+            }
+            if (command == "discard saved draft") {
+                return draftOperation({ draftStore.clear() }) { removed ->
+                    if (removed) draftSaveError = false
+                    reply(if (removed) "Saved Skyfall draft cleared. The open draft was kept." else "Could not clear the saved draft.")
+                }
+            }
+            if (command != "finish dictation") {
+                val before = buffer.text
+                val feedback = buffer.edit(phrase)
+                if (before != buffer.text && draftStore.enabled) checkpointDraft(buffer.text, before)
+                return reply(if (draftSaveError) "$feedback The last local backup failed. Say save this for later to retry." else feedback)
+            }
             if (buffer.text.isBlank()) return reply("Draft empty. Dictate or cancel.")
-            draft = null
             return async({ phone.screen() }) { screen ->
-                if (draftStamp != screen.stamp()) return@async end("Text field changed. Cancelled.")
+                if (draftStamp != screen.stamp()) {
+                    return@async reply("The text field changed. Your draft is still open. Say save this for later or cancel.")
+                }
+                // Review, not send; a failed review keeps the draft in memory.
+                draft = null
+                applyingLocalDraft = true
                 review(Step(Op.TYPE, buffer.text), screen, forceApproval = true)
+            }
+        }
+        if (!approval.waiting && !asking && task == null) {
+            if (command in setOf("recover saved draft", "restore saved draft")) {
+                if (!draftStore.enabled) return reply("Turn on recoverable drafts in Voice settings first.")
+                return draftOperation({
+                    val screen = phone.screen()
+                    screen.resolve(Step(Op.TYPE))
+                    screen to draftStore.load()
+                }) { (screen, saved) ->
+                    if (saved.isNullOrBlank()) return@draftOperation reply("No saved draft is available.")
+                    draft = Dictation(saved)
+                    draftStamp = screen.stamp()
+                    draftSaveError = false
+                    reply("Draft recovered in Skyfall. It has not been pasted or sent. Say read draft or finish dictation.")
+                }
+            }
+            if (command == "discard saved draft") {
+                return draftOperation({ draftStore.clear() }) { removed ->
+                    reply(if (removed) "Saved Skyfall draft cleared." else "Could not clear the saved Skyfall draft.")
+                }
             }
         }
         if (task != null && command.startsWith("change plan ")) {
@@ -394,6 +503,7 @@ internal class Session(
             if (step.op == Op.DICTATE) {
                 draft = Dictation()
                 draftStamp = screen.stamp()
+                draftSaveError = false
                 return reply("Dictating. Say read draft, undo, finish dictation or cancel.")
             }
             val value = if (step.op == Op.CLEAR) "" else (target.text.trimEnd() + " " + step.value).trimStart()
@@ -433,6 +543,11 @@ internal class Session(
         val actionEpoch = epoch
         async({ phone.execute(step,screen,bounds,gesture) { epoch == actionEpoch } }) { success ->
             if (!success) return@async end("Action failed. Check the screen.")
+            if (applyingLocalDraft && step.op == Op.TYPE) {
+                draftWorker.execute {
+                    if (draftStore.load() == step.value) draftStore.clear()
+                }
+            }
             history.add("${step.op}$id · dispatched")
             val run = task
             if (run == null) {
@@ -512,6 +627,36 @@ internal class Session(
         reply(message)
     }
 
+    private fun checkpointDraft(text: String, previous: String) {
+        draftWorker.execute {
+            val ok = runCatching {
+                val existing = draftStore.load()
+                if (existing != null && existing != previous) false
+                else if (text.isNotBlank()) draftStore.save(text)
+                else if (existing != null) draftStore.clear() else true
+            }.getOrDefault(false)
+            main.post { if (!closed) draftSaveError = !ok }
+        }
+    }
+
+    /** A serial process-wide queue makes the last checkpoint visible to a freshly started session. */
+    private fun <T> draftOperation(block: () -> T, done: (T) -> Unit) {
+        busy = true
+        val ticket = epoch
+        draftWorker.execute {
+            if (ticket != epoch) return@execute
+            val result = runCatching(block)
+            main.post {
+                if (!closed && ticket == epoch) {
+                    busy = false
+                    result.fold(done) { e ->
+                        reply((e as? VoiceProblem)?.message ?: "Could not access the saved draft.")
+                    }
+                }
+            }
+        }
+    }
+
     private fun clearReading() {
         readingStamp = null
         spokenTargets.clear()
@@ -524,6 +669,7 @@ internal class Session(
         task = null
         recipients.clear()
         draft = null
+        applyingLocalDraft = false
         guided = null
         draftStamp = null
         pendingGesture = null
@@ -531,6 +677,10 @@ internal class Session(
         approval.clear()
         asking = false
         busy = false
+    }
+
+    companion object {
+        private val draftWorker = Executors.newSingleThreadExecutor()
     }
 
     fun close() {

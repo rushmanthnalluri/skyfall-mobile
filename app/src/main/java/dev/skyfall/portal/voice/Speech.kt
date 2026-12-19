@@ -16,6 +16,7 @@ internal class Speech(
     private val context: Context,
     private val received: (String) -> Unit,
     private val error: (String) -> Unit,
+    private val micInterrupted: () -> Unit = {},
     private val listening: () -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -131,6 +132,9 @@ internal class Speech(
                 } else {
                     // The phone can temporarily lose network or microphone access. Retry only
                     // while the user-started session is active, without extending its idle timer.
+                    if (code == SpeechRecognizer.ERROR_AUDIO || code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                        micInterrupted()
+                    }
                     failures = (failures + 1).coerceAtMost(5)
                 }
                 schedule(if (failures == 0) 500L else 1000L shl (failures - 1))

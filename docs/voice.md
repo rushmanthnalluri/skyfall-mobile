@@ -23,9 +23,17 @@ Alternatively, use the **Skyfall Voice** Quick Settings tile, the dashboard or A
 
 Speak one instruction at a time. Skyfall pauses recognition while speaking so it cannot hear its own confirmations. Wait for **Listening** to speak again. The panel's **Type** button provides an alternate input. Transient recognizer failures retry automatically during the active session. Android's speech service may process audio online, including in standby or local command mode. There is no background wake word after a session ends.
 
+### Recovery checks
+
+Use a backup input method before practicing. With the shortcut enabled, ask a compatible assistant to open **Skyfall Voice** when the phone is unlocked. Say “Skyfall wake up” once you hear standby. Try “practice restart” for mute or “practice restart stop”, “practice restart idle”, “practice restart screen off” and “practice restart microphone” for separate checks. For the idle check, keep the unlocked screen on while you wait; if the screen turns off first, it is a different case. Results are self-reported, since Skyfall cannot identify whether a launcher was opened by voice, touch or another input. Use Android’s normal unlock method. A microphone check records only recognizer-reported interruption followed by readiness; it cannot name which app used the microphone.
+
+### Recognition language
+
+Skyfall requests US English from the Android speech recognizer. This version does not offer a verified offline-only mode.
+
 ## Calls and messages
 
-- Say “call Alex Smith” or “text Alex Smith saying I will be ten minutes late”. Enable **Recognize saved contact names** for exact display-name lookup. You can also speak a phone number digit by digit. If Skyfall finds several numbers, say “choose two” to select the second. It then reads back the chosen number.
+- Say “call Alex Smith” or “text Alex Smith saying I will be ten minutes late”. Enable **Recognize saved contact names** for exact display-name lookup. You can also speak a phone number digit by digit. If Skyfall finds several numbers, say “choose two” to select the second. It then reads back the chosen number. If a single contact is selected, say “spell the contact name” during review to hear its spelling without approving the action.
 - With direct calling and SMS off, say **“confirm dialer”** or **“confirm draft”**. Check what Android opened. Use “read screen” followed by “tap call” or “tap send” if the app exposes the button. “Dial” always opens the dialer.
 - To place calls or submit SMS directly, turn on the relevant options and grant the Android permissions. Listen to the full recipient and message. Say **“confirm call”** or **“confirm message”** only when correct. A bare “confirm” cannot authorize either. Say “cancel” to start over. Review expires after 90 seconds. A direct call ends Skyfall's session to release the microphone.
 - These actions use the mobile plan and may incur charges. Set a default SMS SIM on multi-SIM devices. Android can restrict direct SMS, background activity launches or call handling. SMS submission does not verify delivery. Check Messages before retrying. Use the phone's emergency facilities for emergencies.
@@ -43,7 +51,11 @@ Speak one instruction at a time. Skyfall pauses recognition while speaking so it
 | “Volume up”, “volume down”, “notifications”, “quick settings” | Adjusts media volume or opens an Android panel. Protected system windows restrict interaction. |
 | “Type Hello Sam”, “append thank you”, “clear field” | Reads back a replacement, addition or clear. Say “confirm” to apply it to the same field. Custom editors may not implement Android text replacement. |
 
-**For longer text**, focus an editable field and say “dictate”. Speak in short phrases. Say “comma”, “period”, “question mark” or “new line” for formatting. Try “delete last word”, “replace red with blue”, “undo”, “clear draft” and “read draft”. Say “literal undo” to enter the word undo. “Finish dictation” reads back the proposed replacement. Say “confirm” to apply it to the same field or “cancel” to discard it. The in-memory draft is limited to 600 characters.
+**For longer text**, focus an editable field and say “dictate”. Speak in short phrases. Say “comma”, “period”, “question mark” or “new line” for formatting. Try “delete last word”, “replace red with blue”, “undo”, “clear draft” and “read draft”. Say “literal undo” to enter the word undo. “Finish dictation” reads back the proposed replacement. Say “confirm” to apply it to the same field or “cancel” to discard it. The in-memory draft is limited to 600 characters. Try “change the second sentence to [new words]” for sentence-level correction.
+
+Say “what can I do here?” for local, read-only suggestions about the active screen. It doesn’t execute the suggestions or claim a controller exists if Android hasn’t exposed it. This is separate from “read screen”, which announces numbered controls.
+
+If you opt in to **Keep a recoverable draft on this device**, Skyfall checkpoints the text of one dictation draft in encrypted app-private storage excluded from backup. A new draft does not silently replace another saved draft. “Save this for later” saves and exits dictation without writing to the current app. Focus an editable field and say “recover saved draft” to reopen the draft in Skyfall; nothing is pasted until “finish dictation” and a separate confirmation. This does not save or send through the messaging app. “Discard saved draft” deletes the saved copy. If recognition is using a network speech service, that service may still process the audio.
 
 ### Editing with the grid
 

@@ -52,6 +52,18 @@ internal class RecipientReview(private val clock: () -> Long) {
         "Option ${i+1}. ${item.to.spoken()}."
     }.joinToString(" ") + " Say choose and a number, or cancel."
 
+    /** Spelling doesn't select or approve a delivery and must not extend its expiry. */
+    fun spellName(): String {
+        if (!waiting || clock() >= deadline) {
+            clear()
+            throw VoiceProblem("Request expired. Start again.")
+        }
+        val selected = options.singleOrNull() ?: return "Choose one option before asking to spell the name."
+        val name = selected.to.name
+        if (name.isBlank()) return "You chose a spoken number, not a saved contact name."
+        return "Contact name: ${SpokenCommands.spellNameForReadback(name)}. Say ${selected.confirmation} or cancel."
+    }
+
     fun answer(command: String): Delivery? {
         if (!waiting || clock() >= deadline) {
             clear()

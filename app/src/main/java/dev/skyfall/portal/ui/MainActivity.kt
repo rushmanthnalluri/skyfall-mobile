@@ -20,6 +20,7 @@ import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.databinding.ActivityWelcomeBinding
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.voice.Profile
+import dev.skyfall.portal.voice.RecoveryCheck
 import dev.skyfall.portal.voice.RestartPractice
 import dev.skyfall.portal.voice.Sessions
 import dev.skyfall.portal.voice.VoiceActivity
@@ -30,7 +31,7 @@ import dev.skyfall.portal.voice.VoiceStartActivity
 class MainActivity : AppCompatActivity() {
     private lateinit var ui: ActivityWelcomeBinding
     private val restartListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == RestartPractice.RESULT_KEY) refreshRestartStatus()
+        if (key == RestartPractice.RESULT_KEY || RecoveryCheck.isDashboardKey(key)) refreshRestartStatus()
     }
     private val micGranted get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
@@ -105,6 +106,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun begin() {
         if (Sessions.running() || !StateHub.isAccessibilityReady() || !micGranted) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            ui.setupHelp.setText(R.string.home_service)
+            ui.setupHelp.isVisible = true
+            return
+        }
         Profile.prefs(this).edit().putBoolean("configured", true).apply()
         startActivity(Intent(this, VoiceStartActivity::class.java))
     }
@@ -133,6 +139,20 @@ class MainActivity : AppCompatActivity() {
                 null -> R.string.home_restart_pending
             }
         })
+        val lines = listOf(
+            RecoveryCheck.Case.STOP to R.string.home_recovery_case_stop,
+            RecoveryCheck.Case.IDLE to R.string.home_recovery_case_idle,
+            RecoveryCheck.Case.SCREEN_OFF to R.string.home_recovery_case_screen_off,
+            RecoveryCheck.Case.MIC to R.string.home_recovery_case_mic,
+        ).map { (case, label) ->
+            val result = when (RecoveryCheck.result(this, case)) {
+                RecoveryCheck.Result.NO_TOUCH_REPORTED -> R.string.home_recovery_result_no_touch
+                RecoveryCheck.Result.HELP_REPORTED -> R.string.home_recovery_result_assisted
+                null -> R.string.home_recovery_result_unverified
+            }
+            getString(R.string.home_recovery_result_line, getString(label), getString(result))
+        }
+        ui.advancedRecoveryStatus.text = lines.joinToString("\n")
     }
 
     private fun refresh() {

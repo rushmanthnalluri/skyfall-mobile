@@ -12,13 +12,17 @@ This signed pre-release is for testing on Android 8.0 or newer. Independent hand
 2. When Skyfall is listening, say **“Open Clock”**, then **“Read screen”**. Listen for a safe control such as a Timer tab. Say **“Tap”** followed by the number you heard. Numbers vary by device.
 3. Say **“pause”** to keep the mic available for **“Skyfall wake up”**. Say **“stop”** to close.
 
-### Check your restart path before relying on it
+### Hands-free recovery, help and drafts
 
-Enable **Skyfall Voice** on the home screen. On an unlocked phone, ask a compatible existing Android assistant to **“open Skyfall Voice”**. Wait for standby, then say **“Skyfall wake up”**. With a backup way to control your phone ready, say **“practice restart”** while Skyfall is listening. Follow the spoken mute and restart steps, then report whether you needed touch or help. This checks mute recovery only. Separately test stop, idle timeout and screen off before relying on Skyfall. Skyfall cannot hear its own wake phrase when the microphone is off. If your assistant cannot launch the shortcut, independent restart is unverified on that device.
+These changes are in the source and are **not in the RC1 APK linked above**. Device/assistant compatibility and independent use still need physical-device and participant testing.
 
-[Voice setup, corrections and privacy](docs/voice.md) · [Recovery test plan](docs/accessibility-testing.md)
+- **Recovery practice:** Keep a backup way to control the phone ready. Enable the Skyfall Voice shortcut, then say **“practice restart”** for mute, **“practice restart stop”**, **“practice restart idle”**, **“practice restart screen off”**, or **“practice restart microphone”**. The home screen separates the results and labels them as your report, not automatic proof. Use your normal Android unlock method; Skyfall cannot unlock the phone.
+- **Contextual help:** Say **“what can I do here?”** for suggestions based on the active screen, such as navigating to a visible control or dictating into a focused field. This uses no AI provider and takes no action.
+- **Recoverable drafts:** Opt in under **Voice settings and optional AI tasks**. In dictation, say **“change the second sentence to …”** or **“save this for later.”** After an interruption, focus an editable field and say **“recover saved draft.”** Skyfall keeps one encrypted local draft; recovering it does not paste or send it. Dictation still requires a separate confirmation before writing to a field.
 
-The numbered gesture grid is visual. Use your usual screen reader for full screen-reader functionality. Direct calls, SMS, contact lookup and provider-backed tasks are optional under **Voice settings and optional AI tasks**.
+The numbered gesture grid is visual. Use your usual screen reader for full screen-reader functionality. Direct calls, SMS, contact lookup and provider-backed tasks remain optional.
+
+[Voice setup, corrections and privacy](docs/voice.md) · [Physical-device and participant test plan](docs/accessibility-testing.md)
 
 ## Developer Mode
 

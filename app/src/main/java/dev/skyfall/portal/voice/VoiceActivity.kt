@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import dev.skyfall.portal.R
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.databinding.ActivityVoiceBinding
 
@@ -36,6 +37,22 @@ class VoiceActivity : AppCompatActivity() {
         ui.voiceLauncher.setOnClickListener { VoiceShortcut.set(this, ui.voiceLauncher.isChecked) }
         ui.voiceAwake.isChecked = prefs.getBoolean("voiceAwake", false)
         ui.voiceAwake.setOnClickListener { prefs.edit { putBoolean("voiceAwake", ui.voiceAwake.isChecked) } }
+        val store = RecoverableDraftStore(applicationContext)
+        ui.voiceDraft.isChecked = store.enabled
+        ui.voiceDraft.setOnClickListener {
+            val enabled = ui.voiceDraft.isChecked
+            ui.voiceDraft.isEnabled = false
+            Thread {
+                val updated = runCatching { store.setEnabled(enabled) }.getOrDefault(false)
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        ui.voiceDraft.isChecked = store.enabled
+                        ui.voiceDraft.isEnabled = true
+                        if (!updated) message(getString(R.string.voice_draft_error))
+                    }
+                }
+            }.start()
+        }
         permissionToggles().forEachIndexed { index, toggle ->
             val (key, permission) = permissions[index]
             toggle.setOnClickListener {

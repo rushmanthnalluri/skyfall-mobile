@@ -22,6 +22,15 @@
     <string name="home_restart_pending">Mute restart check not done. While listening, say “practice restart”.</string>
     <string name="home_restart_reported">You reported restarting after mute without touch or help. Check stop, idle timeout and screen off separately.</string>
     <string name="home_restart_assisted">You reported needing help to restart after mute. Keep a backup way to control your phone.</string>
+    <string name="home_advanced_recovery">With a backup ready, say “practice restart stop”, “practice restart idle”, “practice restart screen off”, or “practice restart microphone”. Results are your reports, not proof that an assistant launched Skyfall. Use your usual Android unlock and keep a backup if a route has not worked.</string>
+    <string name="home_recovery_case_stop">After stop</string>
+    <string name="home_recovery_case_idle">After idle timeout</string>
+    <string name="home_recovery_case_screen_off">After screen off and normal unlock</string>
+    <string name="home_recovery_case_mic">After microphone interruption</string>
+    <string name="home_recovery_result_no_touch">Reported no touch or help</string>
+    <string name="home_recovery_result_assisted">Reported needing touch or help</string>
+    <string name="home_recovery_result_unverified">Not verified</string>
+    <string name="home_recovery_result_line">%1$s: %2$s</string>
     <string name="voice_options">Voice settings and optional AI tasks</string>
     <string name="developer_open">Developer Mode</string>
     <string name="developer_active">Developer Mode is on</string>

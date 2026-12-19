@@ -28,6 +28,12 @@ Run from a clean session. Use test contacts and a blank, unsent draft. Do not pl
 3. Say “back”, “home”, “recent apps” and “open Clock”. Deliberately ask for an unavailable label, then recover with “read screen”.
 4. Repeat a task with the participant’s preferred assistive technology. Record spoken feedback conflicts and any need to see a visual grid. Never treat grid success as evidence of independent nonvisual access.
 
+### Compare the hands-free workflows with Voice Access
+
+- Run stop, idle, screen-off, and a recognizer-reported mic interruption separately. Record the observed event, whether the launcher opened, unlock assistance, and the participant's report. An expired or incomplete case is not a pass.
+- Ask “what can I do here?” with a focused field, an app with no exposed controls, and a protected window. Confirm the help does not act or read private field contents.
+- Enable local draft recovery using a disposable draft. Correct the second sentence, interrupt the mic, restore the draft, then review and apply it without sending. Repeat with opt-in off and check that a second draft does not silently overwrite the first.
+
 ## Sprint 3 — Participant review and release decision
 
 Invite people who cannot use touch. Obtain informed consent, support their normal speech pace and assistive setup, and let them stop at any time. Avoid storing recordings, names, phone numbers, messages or screenshots. A helper may intervene whenever needed. Mark each intervention and retest independently after fixing the cause.

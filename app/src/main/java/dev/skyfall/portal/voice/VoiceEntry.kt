@@ -16,9 +16,9 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.speech.SpeechRecognizer
 import android.provider.Settings
 import android.service.quicksettings.TileService
-import android.speech.SpeechRecognizer
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import dev.skyfall.portal.R
@@ -33,7 +33,10 @@ internal object VoiceShortcut {
             else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         context.packageManager.setComponentEnabledSetting(
             ComponentName(context, VoiceLauncherActivity::class.java), state, PackageManager.DONT_KILL_APP)
-        if (!enabled) RestartPractice.save(context, null)
+        if (!enabled) {
+            RestartPractice.save(context, null)
+            RecoveryCheck(context).invalidateShortcutResults()
+        }
     }
 }
 
@@ -51,7 +54,10 @@ internal object Sessions {
             return
         }
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) { stop() }
+            override fun onReceive(context: Context, intent: Intent) {
+                RecoveryCheck(bridge).observed(RecoveryCheck.Case.SCREEN_OFF)
+                stop()
+            }
         }
         try {
             val profile = Profile.load(context)

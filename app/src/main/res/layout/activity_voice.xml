@@ -37,6 +37,12 @@
                 android:layout_height="wrap_content" android:minHeight="52dp" android:saveEnabled="false"
                 android:textColor="@color/skyfall_text_primary" android:text="@string/voice_awake"/>
             <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/voice_draft" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="52dp" android:saveEnabled="false"
+                android:textColor="@color/skyfall_text_primary" android:text="@string/voice_draft"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/voice_draft_detail" android:textColor="@color/skyfall_text_secondary"/>
+            <com.google.android.material.switchmaterial.SwitchMaterial
                 android:id="@+id/voice_contacts" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="52dp" android:saveEnabled="false"
                 android:textColor="@color/skyfall_text_primary" android:text="@string/voice_contacts"/>
