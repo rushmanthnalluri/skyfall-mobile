@@ -21,12 +21,12 @@ internal class Session(
     private val onStop: () -> Unit,
 ) {
     private val phone = Phone(service)
-    private val tutorial = FirstSession(Profile.prefs(service).getBoolean("triedVoice", false))
+    private val tutorial = FirstSession(Profile.prefs(service).getBoolean("verifiedClockTab", false))
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val approval = Approval(SystemClock::elapsedRealtime)
     private val grid = VoiceGrid(service)
-    private val pill = VoicePill(service, ::input)
+    private val pill = VoicePill(service) { input(it, false) }
     private var muted = false
     private var standby = false
     private val recipients = RecipientReview(SystemClock::elapsedRealtime)
@@ -46,7 +46,7 @@ internal class Session(
     private var closed = false
     @Volatile private var epoch = 0
     private val history = Trajectory(service)
-    private val speech = Speech(service, ::input, ::micFailed) {
+    private val speech = Speech(service, { input(it, true) }, ::micFailed) {
         if (!busy) pill.show(when {
             standby -> "Standby  ·  Say Skyfall wake up"
             guided != null -> "Listening  ·  $last"
@@ -64,7 +64,7 @@ internal class Session(
         resetTimer()
         if (paused) reply("Say Skyfall wake up to start, or stop to close.")
         else if (goal == null) reply(tutorial.welcome())
-        else main.postDelayed({ if (!closed && epoch == 0) input("task $goal") },900)
+        else main.postDelayed({ if (!closed && epoch == 0) input("task $goal", false) },900)
     }
 
     /** An explicit Android launcher invocation brings a muted session back in standby only. */
@@ -109,8 +109,9 @@ internal class Session(
         speech.say(message)
     }
 
-    private fun input(raw: String) {
+    private fun input(raw: String, spoken: Boolean) {
         if (closed) return
+        if (!spoken) tutorial.opened(null)
         val phrase = raw.trim().replaceFirst(Regex("^skyfall[, ]+", RegexOption.IGNORE_CASE), "")
         val command = normalize(phrase)
         if (command in setOf("stop", "stop listening", "exit", "stop skyfall")) return close()
@@ -221,6 +222,7 @@ internal class Session(
             in gridActions -> if (grid.gesture(step) == null) return reply("Show grid, then choose one to nine.")
             else -> grid.hide()
         }
+        if (step.op == Op.APP || step.op == Op.TASK) tutorial.opened(null)
         if (step.op == Op.TASK) return startTask(step.value)
         history.start("Local")
         when (step.op) {
@@ -233,7 +235,7 @@ internal class Session(
             }
             in gridActions, Op.READ, Op.READ_MORE, Op.READ_TEXT, Op.TAP, Op.TYPE, Op.SWIPE,
             Op.APPEND, Op.CLEAR, Op.DICTATE -> async({ phone.screen() }) { review(step, it) }
-            else -> execute(step, null)
+            else -> execute(step, null, spoken)
         }
     }
 
@@ -319,7 +321,7 @@ internal class Session(
             val pages = screen.reading(readingText)
             val content = pages.getOrNull(page) ?: return end(if (page == 0) "Nothing readable." else "End of page.")
             val hint = if (page < pages.lastIndex) ". Say read more." else "."
-            val guide = if (!readingText && page == 0) tutorial.afterReading(screen) else ""
+            val guide = if (!readingText) tutorial.afterReading(screen, page) else ""
             return end(content + hint + guide, "Read screen")
         }
         if (step.op in setOf(Op.DICTATE, Op.APPEND, Op.CLEAR)) {
@@ -354,7 +356,7 @@ internal class Session(
         execute(step, screen)
     }
 
-    private fun execute(step: Step, screen: Screen?) {
+    private fun execute(step: Step, screen: Screen?, spoken: Boolean = false) {
         val bounds = pill.bounds()
         val gesture = if (step.op in gridActions) grid.gesture(step) else null
         if (step.op in gridActions && (gesture == null || gesture != pendingGesture)) return end("Grid moved. Cancelled.")
@@ -367,14 +369,49 @@ internal class Session(
             history.add("${step.op}$id · dispatched")
             val run = task
             if (run == null) {
-                val response = tutorial.dispatched(step, screen)
-                if (tutorial.finished() && step.op == Op.TAP) Profile.prefs(service).edit { putBoolean("triedVoice", true) }
-                return@async end(response, "Dispatched")
+                if (spoken && step.op == Op.APP && step.value == "clock") {
+                    tutorial.opened(phone.launchedPackage)
+                    return@async end("Say read screen to hear the numbered controls.", "Dispatched")
+                }
+                val tab = tutorial.target(step, screen)
+                if (tab != null) return@async verifyTab(tab)
+                return@async end("Done.", "Dispatched")
             }
             run.performed.add(step)
             busy = true
             val ticket = epoch
             main.postDelayed({ if (ticket == epoch) plan() },1100)
+        }
+    }
+
+    // Gesture dispatch precedes the accessibility update. Poll off the main thread, with a deadline.
+    private fun awaitScreen(accept: (Screen) -> Boolean, done: (Screen?) -> Unit) {
+        val ticket = epoch
+        async({
+            var found: Screen? = null
+            for (attempt in 1..10) {
+                Thread.sleep(200)
+                if (ticket != epoch) break
+                val next = try { phone.screen() } catch (_: VoiceProblem) { continue }
+                if (accept(next)) {
+                    found = next
+                    break
+                }
+            }
+            found
+        }, done)
+    }
+
+    private fun verifyTab(tab: ClockTab) {
+        awaitScreen(tab::matches) { result ->
+            if (result == null) {
+                end("I could not verify ${tab.label}. Say read screen and try another tab.", "Tab unverified")
+            } else {
+                tutorial.verified()
+                Profile.prefs(service).edit { putBoolean("verifiedClockTab", true) }
+                val controls = result.reading(false).firstOrNull().orEmpty()
+                end("${tab.label} selected. Clock lesson complete. $controls", "Tab verified")
+            }
         }
     }
 

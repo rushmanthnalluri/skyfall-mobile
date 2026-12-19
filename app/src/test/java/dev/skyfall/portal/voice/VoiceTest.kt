@@ -106,20 +106,32 @@ class VoiceTest {
         assertEquals(Planner.decode(1,open), Planner.decode(2,gemini))
     }
 
-    @Test fun firstSessionFollowsTheWindowThatWasRead() {
+    @Test fun clockLessonRequiresTheSpokenTabToBecomeSelected() {
         val tutorial = FirstSession(false)
         assertTrue(tutorial.welcome().contains("Clock"))
-        val app = Step(Op.APP, "clock")
-        assertTrue(tutorial.dispatched(app, null).contains("read screen"))
+        tutorial.opened("clock")
         val node = UiNodeElement(4,"Button","clock","tab","Timer","","",UiBounds(0,0,40,40),
             true,false,false,false,false,false,true,false,false,true,true,NodeCategory.CLICKABLE)
         val screen = Screen("clock", 1, listOf(node), emptyList())
-        assertTrue(tutorial.afterReading(screen).contains("number"))
         val tap = Step(Op.TAP, target = 4)
-        tutorial.dispatched(tap, screen.copy(window = 2))
-        assertFalse(tutorial.finished())
-        tutorial.dispatched(tap, screen)
-        assertTrue(tutorial.finished())
+        assertEquals("", tutorial.afterReading(screen.copy(pkg = "other"), 0))
+        assertNull(tutorial.target(tap, screen))
+        assertTrue(tutorial.afterReading(screen, 0).contains("tap 4"))
+        assertNull(tutorial.target(tap, screen.copy(window = 2)))
+        assertNull(tutorial.target(tap, screen.copy(controls = listOf(node.copy(text = "Alarm")))))
+        val selected = node.copy(selected = true)
+        assertNull(tutorial.target(tap, screen.copy(controls = listOf(selected))))
+        val tab = tutorial.target(tap, screen)!!
+        assertFalse(tab.matches(screen))
+        val after = screen.copy(controls = listOf(selected.copy(index = 8)))
+        assertTrue(tab.matches(after))
+        assertFalse(tab.matches(after.copy(window = 2)))
+        assertFalse(tab.matches(after.copy(pkg = "other")))
+        assertFalse(tab.matches(after.copy(controls = listOf(selected.copy(text = "Alarm")))))
+        assertFalse(tab.matches(after.copy(controls = listOf(selected.copy(resourceId = "other")))))
+        assertFalse(tab.matches(after.copy(controls = listOf(selected, selected))))
+        assertTrue(tutorial.welcome().contains("Clock"))
+        tutorial.verified()
         assertFalse(tutorial.welcome().contains("Clock"))
     }
 

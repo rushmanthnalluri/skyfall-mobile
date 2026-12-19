@@ -54,6 +54,7 @@
 
     <!-- Allow inspecting launchable packages and resolving deep links on Android 11+ -->
     <queries>
+        <intent><action android:name="android.intent.action.SHOW_ALARMS" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent>

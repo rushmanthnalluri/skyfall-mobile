@@ -35,7 +35,7 @@ internal data class Screen(
 
     fun reading(text: Boolean): List<String> {
         val items = if (text) lines else controls.map {
-            val state = if (it.checkable) (if (it.checked) ", checked" else ", unchecked") else ""
+            val state = if (it.selected) ", selected" else if (it.checkable) (if (it.checked) ", checked" else ", unchecked") else ""
             "${it.index}, ${it.label().ifBlank { it.category.name.lowercase() }}$state"
         }.ifEmpty { lines }
         return items.chunked(6).map { it.joinToString(". ") }
@@ -151,8 +151,12 @@ internal class Phone(val service: SkyfallAccessibilityService) {
         }
     }
 
+    @Volatile var launchedPackage: String? = null
+        private set
+
     @Suppress("DEPRECATION")
     private fun launch(name: String): Boolean {
+        launchedPackage = null
         val pm = service.packageManager
         fun appLabel(text: String) = normalize(text).filterNot(Char::isWhitespace)
         val wanted = appLabel(name)
@@ -161,8 +165,11 @@ internal class Phone(val service: SkyfallAccessibilityService) {
             .map { it.activityInfo.packageName }.distinct()
         if (matches.isEmpty() && wanted == "clock") {
             return runCatching {
-                service.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val alarms = Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val resolved = alarms.resolveActivity(pm)?.packageName
+                service.startActivity(alarms)
+                launchedPackage = resolved?.takeUnless { it == "android" }
                 true
             }.getOrDefault(false)
         }
@@ -170,6 +177,7 @@ internal class Phone(val service: SkyfallAccessibilityService) {
         val intent = pm.getLaunchIntentForPackage(pkg) ?: return false
         if (!ready()) return false
         service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        launchedPackage = pkg
         return true
     }
 }
