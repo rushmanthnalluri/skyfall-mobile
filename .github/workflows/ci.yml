@@ -26,8 +26,6 @@ jobs:
           if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           fi
-      - name: Run Android Lint
-        run: ./gradlew lintDebug lintVoiceRelease
       - name: Assemble APKs and the unsigned Hands-Free bundle
         run: ./gradlew assembleDebug assembleVoiceRelease bundleVoiceRelease
       - name: Verify actual voice-only APK permissions and components
@@ -53,7 +51,16 @@ jobs:
           python3 scripts/verify_voice_native_alignment.py "$RUNNER_TEMP/skyfall-bundle.apk" "$RUNNER_TEMP/skyfall-bundle-config.txt"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -v -c -P 16 4 "$RUNNER_TEMP/skyfall-bundle.apk" > "$RUNNER_TEMP/skyfall-zipalign.txt"
       - name: Run Unit Tests
+        if: ${{ !cancelled() }}
         run: ./gradlew testDebugUnitTest
+      - name: Run Android Lint
+        if: ${{ !cancelled() }}
+        run: |
+          if ! ./gradlew --continue lintDebug lintVoiceRelease; then
+            find app/build/intermediates/lint_intermediate_text_report -name 'lint-results-*.txt' \
+              -exec grep -A 3 'Error:' {} \; || true
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: skyfall-portal-developer-debug-apk
