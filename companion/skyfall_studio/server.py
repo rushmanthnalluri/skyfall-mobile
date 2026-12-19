@@ -21,6 +21,8 @@ from ..skyfall_sdk import SkyfallAdbBridge, SkyfallClient
 from ..skyfall_sdk.ws_proto import AsyncWsConnection, compute_accept_key, read_http_headers
 
 UI_HTML_PATH = Path(__file__).with_name("ui.html")
+# Match the reverse WebSocket message limit so valid file uploads still work.
+MAX_CONTROL_BODY_BYTES = 40 * 1024 * 1024
 
 
 @dataclass
@@ -266,7 +268,7 @@ def make_http_handler(hub: ReverseHubState):
             parsed = urlparse(self.path)
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 <= length <= 1024 * 1024:
+                if not 0 <= length <= MAX_CONTROL_BODY_BYTES:
                     self._send_json(413, {"status": "error", "error": "Invalid request size"})
                     return
                 body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
