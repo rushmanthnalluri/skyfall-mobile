@@ -50,5 +50,6 @@
         <receiver android:name=".triggers.TriggerSmsReceiver" tools:node="remove" />
         <receiver android:name=".sms.SmsSendStatusReceiver" tools:node="remove" />
         <receiver android:name=".installer.ApkInstallResultReceiver" tools:node="remove" />
+        <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
     </application>
 </manifest>
