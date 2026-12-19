@@ -65,6 +65,40 @@
             android:orientation="vertical" android:layout_marginTop="12dp" android:padding="16dp"
             android:background="@drawable/bg_skyfall_card">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/speech_title" android:textStyle="bold" android:textSize="20sp"
+                android:textColor="@color/skyfall_text_primary"/>
+            <Spinner android:id="@+id/speech_locale" android:layout_width="match_parent"
+                android:layout_height="52dp" android:contentDescription="@string/speech_language"/>
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/speech_local_only" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="52dp"
+                android:text="@string/speech_on_device_only"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/speech_disclosure" android:textColor="@color/skyfall_text_secondary"/>
+            <EditText android:id="@+id/speech_read_alias" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:maxLength="48"
+                android:importantForAutofill="no" android:inputType="textNoSuggestions" android:maxLines="1"
+                android:hint="@string/speech_alias_screen"/>
+            <EditText android:id="@+id/speech_text_alias" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:maxLength="48"
+                android:importantForAutofill="no" android:inputType="textNoSuggestions" android:maxLines="1"
+                android:hint="@string/speech_alias_text"/>
+            <EditText android:id="@+id/speech_help_alias" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:maxLength="48"
+                android:importantForAutofill="no" android:inputType="textNoSuggestions" android:maxLines="1"
+                android:hint="@string/speech_alias_help"/>
+            <Button android:id="@+id/speech_save" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/speech_save"/>
+            <Button android:id="@+id/speech_practice" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/speech_try"/>
+            <TextView android:id="@+id/speech_status" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
+                android:textColor="@color/skyfall_text_secondary"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginTop="12dp" android:padding="16dp"
+            android:background="@drawable/bg_skyfall_card">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/voice_run_task" android:textStyle="bold" android:textSize="20sp" android:textColor="@color/skyfall_text_primary"/>
             <EditText android:importantForAutofill="no" android:id="@+id/goal" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:minLines="2" android:textColor="@color/skyfall_text_primary" android:textColorHint="@color/skyfall_text_secondary" android:inputType="textMultiLine|textCapSentences" android:maxLength="1500"

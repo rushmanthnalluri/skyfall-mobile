@@ -11,6 +11,7 @@ internal class RestartPractice {
     enum class Result { NO_TOUCH_REPORTED, HELP_USED }
 
     fun begin() { phase = Phase.READY_TO_MUTE }
+    fun active(): Boolean = phase != Phase.IDLE
     fun cancel() { phase = Phase.IDLE }
 
     fun mutedByVoice(): Boolean {

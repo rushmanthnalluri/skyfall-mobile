@@ -23,6 +23,7 @@ internal class Session(
     private val phone = Phone(service)
     private val restartPractice = RestartPractice()
     private val recoveryCheck = RecoveryCheck(service)
+    private val speechPreferences = SpeechPreferences.load(service)
     private val draftStore = RecoverableDraftStore(service)
     private val tutorial = FirstSession(Profile.prefs(service).getBoolean("verifiedClockTab", false))
     private val main = Handler(Looper.getMainLooper())
@@ -264,6 +265,9 @@ internal class Session(
             })
             "" -> return
         }
+        val mayUseAlias = spoken && voice && !muted && !busy && task == null && guided == null &&
+            draft == null && !asking && !approval.waiting && !recipients.waiting && !pill.editing &&
+            !restartPractice.active() && !recoveryCheck.active()
         restartPractice.cancel()
         if (command == "no" && !asking && draft == null && guided == null) { grid.hide(); return end("Cancelled") }
         if (busy) return
@@ -371,7 +375,16 @@ internal class Session(
             guided = GuidedTask(guide)
             return reply(guided!!.prompt)
         }
-        val step = Step.local(phrase) ?: return reply("Say help for commands, or say task before a request.")
+        val step = Step.local(phrase) ?: run {
+            if (!mayUseAlias) return reply("Say help for commands, or say task before a request.")
+            // Built-in commands always win. A personal phrase can dispatch only read-only actions.
+            when (speechPreferences.expandAlias(phrase)) {
+                "help" -> return input("help", true)
+                "read screen" -> Step(Op.READ)
+                "read text" -> Step(Op.READ_TEXT)
+                else -> return reply("Say help for commands, or say task before a request.")
+            }
+        }
         when (step.op) {
             Op.GRID -> {
                 runCatching { grid.show() }.onFailure { return reply("Grid unavailable.") }

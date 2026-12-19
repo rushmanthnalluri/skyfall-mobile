@@ -33,6 +33,7 @@ Run from a clean session. Use test contacts and a blank, unsent draft. Do not pl
 - Run stop, idle, screen-off, and a recognizer-reported mic interruption separately. Record the observed event, whether the launcher opened, unlock assistance, and the participant's report. An expired or incomplete case is not a pass.
 - Ask “what can I do here?” with a focused field, an app with no exposed controls, and a protected window. Confirm the help does not act or read private field contents.
 - Enable local draft recovery using a disposable draft. Correct the second sentence, interrupt the mic, restore the draft, then review and apply it without sending. Repeat with opt-in off and check that a second draft does not silently overwrite the first.
+- Try Indian English and experimental Telugu with representative speakers on each supported phone. Record successful recognition, retries, and errors for mixed-language names. Verify that phrase practice only previews the transcript and that personal phrases do not expand in dictation or approval. Test on-device-only mode in airplane mode with an installed model, then select an uninstalled language and confirm that it refuses to listen rather than using standard recognition.
 
 ## Sprint 3 — Participant review and release decision
 

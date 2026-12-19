@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.SpeechRecognizer
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -21,6 +20,7 @@ import dev.skyfall.portal.databinding.ActivityWelcomeBinding
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.voice.Profile
 import dev.skyfall.portal.voice.RecoveryCheck
+import dev.skyfall.portal.voice.SpeechPreferences
 import dev.skyfall.portal.voice.RestartPractice
 import dev.skyfall.portal.voice.Sessions
 import dev.skyfall.portal.voice.VoiceActivity
@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
     private fun openDeveloper() = startActivity(Intent(this, DeveloperActivity::class.java))
 
     private fun advance() {
+        val speech = SpeechPreferences.load(this)
         when {
             !StateHub.isAccessibilityReady() -> AlertDialog.Builder(this)
                 .setTitle(R.string.home_access_title).setMessage(R.string.home_access_help)
@@ -93,8 +94,8 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton(R.string.home_open_access) { _, _ ->
                     accessibility.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }.show()
-            !SpeechRecognizer.isRecognitionAvailable(this) -> {
-                ui.setupHelp.setText(R.string.home_service)
+            !speech.canStart(this) -> {
+                ui.setupHelp.text = speech.unavailableMessage()
                 ui.setupHelp.isVisible = true
             }
             micSettings -> appSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -106,8 +107,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun begin() {
         if (Sessions.running() || !StateHub.isAccessibilityReady() || !micGranted) return
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            ui.setupHelp.setText(R.string.home_service)
+        val speech = SpeechPreferences.load(this)
+        if (!speech.canStart(this)) {
+            ui.setupHelp.text = speech.unavailableMessage()
             ui.setupHelp.isVisible = true
             return
         }

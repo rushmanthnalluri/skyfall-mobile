@@ -16,7 +16,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.speech.SpeechRecognizer
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.widget.Toast
@@ -149,14 +148,15 @@ open class VoiceStartActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (isFinishing || requested) return
+        val speech = SpeechPreferences.load(this)
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             message("Unlock your phone first.")
         } else if (Sessions.running() && this !is VoiceLauncherActivity) {
             Sessions.stop()
         } else if (!StateHub.isAccessibilityReady() || !Profile.prefs(this).getBoolean("configured",false)) {
             startActivity(Intent(this, dev.skyfall.portal.ui.MainActivity::class.java))
-        } else if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            message("Install or enable a speech recognition service. Typed tasks remain available.")
+        } else if (!speech.canStart(this)) {
+            message(speech.unavailableMessage() + " Typed tasks remain available.")
         } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requested = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1)

@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import androidx.core.content.edit
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
@@ -22,6 +24,13 @@ class VoiceActivity : AppCompatActivity() {
     private lateinit var ui: ActivityVoiceBinding
     private var selected = 0
     private var saved: Profile? = null
+    private var speechPractice: Speech? = null
+    private val practiceHandler = Handler(Looper.getMainLooper())
+    private val practiceTimeout = Runnable {
+        stopSpeechPractice()
+        ui.speechStatus.setText(R.string.speech_practice_timeout)
+    }
+
 
     private val permissions = listOf(
         Communication.CONTACTS to Manifest.permission.READ_CONTACTS,
@@ -66,6 +75,11 @@ class VoiceActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, names, grants)
+        if (code == MIC_PRACTICE_REQUEST) {
+            if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) startSpeechPractice()
+            else ui.speechStatus.setText(R.string.speech_practice_permission)
+            return
+        }
         val (key, permission) = permissions.getOrNull(code - 200) ?: return
         val granted = names.firstOrNull() == permission && grants.firstOrNull() == PackageManager.PERMISSION_GRANTED
         Profile.prefs(this).edit { putBoolean(key, granted) }
@@ -79,6 +93,7 @@ class VoiceActivity : AppCompatActivity() {
         ui = ActivityVoiceBinding.inflate(layoutInflater)
         setContentView(ui.root)
         setupHandsFree()
+        setupSpeechPreferences()
         ViewCompat.setOnApplyWindowInsetsListener(ui.root) { view, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             view.setPadding(b.left,b.top,b.right,b.bottom)
@@ -125,6 +140,7 @@ class VoiceActivity : AppCompatActivity() {
         }
         ui.save.setOnClickListener { if (save()) message("Settings saved.") }
         ui.startVoice.setOnClickListener {
+            stopSpeechPractice()
             if (Sessions.running()) {
                 Sessions.stop()
                 refresh()
@@ -133,6 +149,7 @@ class VoiceActivity : AppCompatActivity() {
             }
         }
         ui.runTask.setOnClickListener {
+            stopSpeechPractice()
             val goal = ui.goal.text.toString().trim()
             when {
                 Sessions.running() -> message("Stop the active session first.")
@@ -152,6 +169,95 @@ class VoiceActivity : AppCompatActivity() {
                 refresh()
             }
         }
+    }
+
+    private fun setupSpeechPreferences() {
+        val prefs = SpeechPreferences.load(this)
+        ui.speechLocale.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, SpeechLocale.entries.map { it.label },
+        )
+        ui.speechLocale.setSelection(prefs.locale.ordinal)
+        ui.speechLocalOnly.isChecked = prefs.onDeviceOnly
+        ui.speechReadAlias.setText(prefs.readAlias)
+        ui.speechTextAlias.setText(prefs.textAlias)
+        ui.speechHelpAlias.setText(prefs.helpAlias)
+        ui.speechSave.setOnClickListener {
+            stopSpeechPractice()
+            saveSpeechPreferences()?.let { config ->
+                ui.speechStatus.text = if (config.canStart(this)) getString(R.string.speech_saved)
+                    else config.unavailableMessage()
+            }
+        }
+        ui.speechPractice.setOnClickListener {
+            if (speechPractice != null) {
+                stopSpeechPractice()
+                ui.speechStatus.setText(R.string.speech_practice_stopped)
+            } else startSpeechPractice()
+        }
+    }
+
+    private fun saveSpeechPreferences(): SpeechPreferences? {
+        val next = SpeechPreferences(
+            locale = SpeechLocale.entries.getOrElse(ui.speechLocale.selectedItemPosition) { SpeechLocale.US },
+            onDeviceOnly = ui.speechLocalOnly.isChecked,
+            readAlias = ui.speechReadAlias.text.toString().trim(),
+            textAlias = ui.speechTextAlias.text.toString().trim(),
+            helpAlias = ui.speechHelpAlias.text.toString().trim(),
+        )
+        return try {
+            next.save(this)
+            next
+        } catch (e: IllegalArgumentException) {
+            ui.speechStatus.text = e.message
+            null
+        }
+    }
+
+    private fun startSpeechPractice() {
+        if (Sessions.running()) {
+            ui.speechStatus.setText(R.string.speech_practice_stop_active)
+            return
+        }
+        val prefs = saveSpeechPreferences() ?: return
+        if (!prefs.canStart(this)) {
+            ui.speechStatus.text = prefs.unavailableMessage()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_PRACTICE_REQUEST)
+            return
+        }
+        ui.speechPractice.setText(R.string.speech_practice_stop)
+        ui.speechStatus.setText(R.string.speech_practice_starting)
+        speechPractice = Speech(this, { heard ->
+            val command = prefs.expandAlias(heard)
+            stopSpeechPractice()
+            ui.speechStatus.text = getString(R.string.speech_practice_heard, heard.take(160), command.take(160))
+        }, { reason ->
+            stopSpeechPractice()
+            ui.speechStatus.text = reason
+        }) {
+            ui.speechStatus.setText(R.string.speech_practice_listening)
+        }.also { it.enable(true) }
+        practiceHandler.postDelayed(practiceTimeout, 15_000)
+    }
+
+    private fun stopSpeechPractice() {
+        practiceHandler.removeCallbacks(practiceTimeout)
+        speechPractice?.close()
+        speechPractice = null
+        ui.speechPractice.setText(R.string.speech_try)
+    }
+
+    override fun onStop() {
+        val practising = speechPractice != null
+        stopSpeechPractice()
+        if (practising) ui.speechStatus.setText(R.string.speech_practice_stopped)
+        super.onStop()
+    }
+
+    private companion object {
+        const val MIC_PRACTICE_REQUEST = 240
     }
 
     private fun options() {

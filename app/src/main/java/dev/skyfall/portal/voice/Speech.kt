@@ -1,12 +1,13 @@
 package dev.skyfall.portal.voice
 
 import android.content.Context
-import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -20,6 +21,8 @@ internal class Speech(
     private val listening: () -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
+    private val preferences = SpeechPreferences.load(context)
+    private var installedLanguageVerified = false
     private var recognizer: SpeechRecognizer? = null
     private var generation = 0
     private var failures = 0
@@ -120,12 +123,14 @@ internal class Speech(
                 } else if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
                     code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                     code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                    if (preferences.onDeviceOnly) installedLanguageVerified = false
+                    val language = if (preferences.locale == SpeechLocale.US) "US English" else preferences.locale.label
                     val guidance = when (code) {
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                             "Microphone access denied. Check microphone permissions in Android settings."
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-                            "Your speech service does not support US English. Choose a compatible speech service."
-                        else -> "US English speech recognition is unavailable. Install the US English speech pack."
+                            "Your speech service does not support $language. Choose a compatible language or service."
+                        else -> "$language speech recognition is unavailable. Install the $language speech pack."
                     }
                     error(guidance)
                     return
@@ -146,19 +151,73 @@ internal class Speech(
             override fun onPartialResults(results: Bundle?) = Unit
             override fun onRmsChanged(rmsdB: Float) = Unit
         }
-        runCatching {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(context)
-            recognizer!!.setRecognitionListener(listener)
-            // Some platform engines stop sending callbacks when another app takes the mic.
-            handler.postDelayed({
-                if (turn == generation) listener.onError(SpeechRecognizer.ERROR_CLIENT)
-            }, 45_000)
-            recognizer!!.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE,"en-US")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
-            })
-        }.onFailure { listener.onError(SpeechRecognizer.ERROR_CLIENT) }
+        if (preferences.onDeviceOnly && !preferences.canStart(context)) {
+            error(preferences.unavailableMessage())
+            return
+        }
+        try {
+            val instance = if (preferences.onDeviceOnly && Build.VERSION.SDK_INT >= 33) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            } else if (!preferences.onDeviceOnly) {
+                SpeechRecognizer.createSpeechRecognizer(context)
+            } else {
+                error(preferences.unavailableMessage())
+                return
+            }
+            recognizer = instance
+            instance.setRecognitionListener(listener)
+            val request = preferences.intent()
+
+            fun startRecognition() {
+                if (turn != generation || recognizer !== instance) return
+                runCatching {
+                    instance.startListening(request)
+                    // Some services stop sending callbacks when another app takes the mic.
+                    handler.postDelayed({
+                        if (turn == generation) listener.onError(SpeechRecognizer.ERROR_CLIENT)
+                    }, 45_000)
+                }.onFailure {
+                    if (it is SecurityException) listener.onError(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+                    else listener.onError(SpeechRecognizer.ERROR_CLIENT)
+                }
+            }
+
+            if (preferences.onDeviceOnly && !installedLanguageVerified && Build.VERSION.SDK_INT >= 33) {
+                var checked = false
+                fun rejected(reason: String) {
+                    if (checked || turn != generation || recognizer !== instance) return
+                    checked = true
+                    pause()
+                    error(reason)
+                }
+                instance.checkRecognitionSupport(request, context.mainExecutor, object : RecognitionSupportCallback {
+                    override fun onSupportResult(support: RecognitionSupport) {
+                        if (checked || turn != generation || recognizer !== instance) return
+                        if (!preferences.installedExactly(support.installedOnDeviceLanguages)) {
+                            rejected("Install the on-device model for ${preferences.locale.label} in Android speech settings, or select an installed language. No cloud fallback.")
+                            return
+                        }
+                        checked = true
+                        installedLanguageVerified = true
+                        startRecognition()
+                    }
+
+                    override fun onError(errorCode: Int) {
+                        rejected("Android could not verify the installed speech model. On-device mode did not start. No cloud fallback.")
+                    }
+                })
+                handler.postDelayed({
+                    rejected("The offline model check timed out. On-device mode did not start. No cloud fallback.")
+                }, 5_000)
+            } else startRecognition()
+        } catch (e: RuntimeException) {
+            if (preferences.onDeviceOnly) {
+                pause()
+                error("Could not start verified on-device speech. Check Android speech settings. No cloud fallback.")
+            } else if (e is SecurityException) {
+                listener.onError(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+            } else listener.onError(SpeechRecognizer.ERROR_CLIENT)
+        }
     }
 
     fun close() {

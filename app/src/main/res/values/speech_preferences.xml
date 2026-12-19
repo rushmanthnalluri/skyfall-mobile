@@ -1,0 +1,20 @@
+<resources>
+    <string name="speech_title">Speech and personal phrases</string>
+    <string name="speech_language">Speech recognition language</string>
+    <string name="speech_on_device_only">On-device recognition only</string>
+    <string name="speech_disclosure">On-device mode needs Android 13 or later and an installed model for your language. It never falls back to network recognition. The standard Android service may process audio online. Telugu recognition is experimental; command prompts remain in English.</string>
+    <string name="speech_alias_screen">Optional phrase for “read screen”</string>
+    <string name="speech_alias_text">Optional phrase for “read text”</string>
+    <string name="speech_alias_help">Optional phrase for “help”</string>
+    <string name="speech_save">Save speech preferences</string>
+    <string name="speech_try">Practise a phrase (no actions)</string>
+    <string name="speech_saved">Speech preferences saved. Restart voice to apply them.</string>
+    <string name="speech_practice_stop">Stop practice</string>
+    <string name="speech_practice_starting">Starting speech practice. Wait for Listening.</string>
+    <string name="speech_practice_listening">Listening. Say one practice phrase. No action will run.</string>
+    <string name="speech_practice_timeout">Practice ended. Try again when the microphone is free.</string>
+    <string name="speech_practice_permission">Allow microphone access to practise a phrase.</string>
+    <string name="speech_practice_stopped">Practice stopped.</string>
+    <string name="speech_practice_stop_active">Stop the active Skyfall session before practising.</string>
+    <string name="speech_practice_heard">Heard “%1$s”. Interpreted as “%2$s”. No action ran.</string>
+</resources>

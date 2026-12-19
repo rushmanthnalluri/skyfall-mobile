@@ -12,13 +12,14 @@ This signed pre-release is for testing on Android 8.0 or newer. Independent hand
 2. When Skyfall is listening, say **“Open Clock”**, then **“Read screen”**. Listen for a safe control such as a Timer tab. Say **“Tap”** followed by the number you heard. Numbers vary by device.
 3. Say **“pause”** to keep the mic available for **“Skyfall wake up”**. Say **“stop”** to close.
 
-### Hands-free recovery, help and drafts
+### Hands-free accessibility upgrades
 
 These changes are in the source and are **not in the RC1 APK linked above**. Device/assistant compatibility and independent use still need physical-device and participant testing.
 
 - **Recovery practice:** Keep a backup way to control the phone ready. Enable the Skyfall Voice shortcut, then say **“practice restart”** for mute, **“practice restart stop”**, **“practice restart idle”**, **“practice restart screen off”**, or **“practice restart microphone”**. The home screen separates the results and labels them as your report, not automatic proof. Use your normal Android unlock method; Skyfall cannot unlock the phone.
 - **Contextual help:** Say **“what can I do here?”** for suggestions based on the active screen, such as navigating to a visible control or dictating into a focused field. This uses no AI provider and takes no action.
-- **Recoverable drafts:** Opt in under **Voice settings and optional AI tasks**. In dictation, say **“change the second sentence to …”** or **“save this for later.”** After an interruption, focus an editable field and say **“recover saved draft.”** Skyfall keeps one encrypted local draft; recovering it does not paste or send it. Dictation still requires a separate confirmation before writing to a field.
+- **Recoverable drafts:** Opt in under **Voice settings and optional AI tasks**. In dictation, say **“change the second sentence to …”** or **“save this for later.”** After an interruption, focus an editable field and say **“recover saved draft.”** Skyfall keeps one encrypted local draft; recovering it does not paste or send it. Dictation still requires a separate confirmation before writing to a field. If a name was misheard, try **“call spelled A L E X”** or ask **“spell the contact name”** during review.
+- **Speech and personal phrases:** Choose US or Indian English, or try experimental Telugu recognition. Built-in commands and prompts remain English. Create phrases for reading the screen, reading text, or getting help, and practise them without taking an action. Optional **On-device recognition only** requires Android 13 or later and an installed, verified language model. If verification fails, it stops instead of switching to network recognition.
 
 The numbered gesture grid is visual. Use your usual screen reader for full screen-reader functionality. Direct calls, SMS, contact lookup and provider-backed tasks remain optional.
 

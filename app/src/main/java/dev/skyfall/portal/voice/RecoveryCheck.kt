@@ -71,6 +71,8 @@ internal class RecoveryCheck(
         return current.case
     }
 
+    fun active(): Boolean = read() != null
+
     fun cancel() {
         if (prefs.contains(PENDING_KEY)) prefs.edit { remove(PENDING_KEY) }
     }
