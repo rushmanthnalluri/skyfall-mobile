@@ -101,8 +101,11 @@ class VoiceActivity : AppCompatActivity() {
         setupHandsFree()
         setupSpeechPreferences()
         ViewCompat.setOnApplyWindowInsetsListener(ui.root) { view, insets ->
-            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.setPadding(b.left,b.top,b.right,b.bottom)
+            val b = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime(),
+            )
+            view.setPadding(b.left, b.top, b.right, b.bottom)
             insets
         }
         saved = runCatching { Profile.load(this) }.onFailure {

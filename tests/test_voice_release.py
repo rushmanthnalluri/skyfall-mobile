@@ -7,6 +7,7 @@ from scripts.verify_voice_release import ANDROID, APP_ID, COMPONENTS, PERMISSION
 class VoiceReleaseVerificationTests(unittest.TestCase):
     def setUp(self):
         self.manifest = ET.Element("manifest", package=APP_ID)
+        self.sdk = ET.SubElement(self.manifest, "uses-sdk", {ANDROID + "targetSdkVersion": "36"})
         for permission in PERMISSIONS:
             ET.SubElement(self.manifest, "uses-permission", {ANDROID + "name": permission})
         self.app = ET.SubElement(self.manifest, "application", {
@@ -31,10 +32,21 @@ class VoiceReleaseVerificationTests(unittest.TestCase):
         self.accessibility = ET.Element("accessibility-service", {
             ANDROID + "canPerformGestures": "true",
             ANDROID + "canRetrieveWindowContent": "true",
+            ANDROID + "isAccessibilityTool": "true",
         })
 
     def test_accepts_only_the_voice_contract(self):
         verify(self.manifest, self.accessibility)
+
+    def test_rejects_outdated_target_api(self):
+        self.sdk.set(ANDROID + "targetSdkVersion", "35")
+        with self.assertRaisesRegex(ValueError, "API 36"):
+            verify(self.manifest, self.accessibility)
+
+    def test_requires_accessibility_tool_metadata(self):
+        self.accessibility.attrib.pop(ANDROID + "isAccessibilityTool")
+        with self.assertRaisesRegex(ValueError, "accessibility tool"):
+            verify(self.manifest, self.accessibility)
 
     def test_rejects_extra_permission_even_on_sdk_specific_tag(self):
         ET.SubElement(self.manifest, "uses-permission-sdk-23", {ANDROID + "name": "android.permission.INTERNET"})

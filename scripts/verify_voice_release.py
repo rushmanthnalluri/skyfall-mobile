@@ -37,6 +37,10 @@ PLATFORM_BIND = {
 def verify(manifest, accessibility):
     if manifest.get("package") != APP_ID:
         raise ValueError(f"Expected application ID {APP_ID}.")
+    sdk = manifest.find("uses-sdk")
+    target = sdk.get(ANDROID + "targetSdkVersion", "") if sdk is not None else ""
+    if not target.isdecimal() or int(target) < 36:
+        raise ValueError(f"Expected target Android API 36 or higher, got {target!r}.")
     requested = {
         item.get(ANDROID + "name")
         for item in manifest
@@ -80,6 +84,8 @@ def verify(manifest, accessibility):
         raise ValueError("Missing accessibility-service configuration.")
     if accessibility.get(ANDROID + "canTakeScreenshot", "false") != "false":
         raise ValueError("The voice service must not be allowed to take screenshots.")
+    if accessibility.get(ANDROID + "isAccessibilityTool") != "true":
+        raise ValueError("The voice service must be labeled as an accessibility tool.")
     if any(accessibility.get(ANDROID + key) != "true" for key in ("canPerformGestures", "canRetrieveWindowContent")):
         raise ValueError("The voice service must retain gestures and screen navigation.")
 

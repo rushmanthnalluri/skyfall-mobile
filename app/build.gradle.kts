@@ -5,13 +5,13 @@ plugins {
 
 android {
     namespace = "dev.skyfall.portal"
-    compileSdk = 35
+    compileSdk = 36
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "dev.skyfall.portal"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (project.findProperty("skyfall.versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("skyfall.versionName") as String?) ?: "1.0.0"
 
