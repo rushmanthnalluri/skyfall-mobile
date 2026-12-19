@@ -33,7 +33,7 @@ internal data class SpeechPreferences(
         }
         for ((phrase, target) in phrases) {
             val key = aliasKey(phrase)
-            val standard = Step.local(key) != null || key in reserved || isWakePhrase(key)
+            val standard = Step.local(key) != null || key in reserved || RecoveryCheck.caseFor(key) != null || isWakePhrase(key)
             require(key.length in 2..48 && key.any(Char::isLetter) && !key.startsWith("skyfall ") &&
                 (!standard || key == target)) {
                 "Use a short, distinct phrase that is not already a Skyfall command."
@@ -74,7 +74,8 @@ internal data class SpeechPreferences(
         private val whitespace = Regex("\\s+")
         private val reserved = setOf("help", "repeat", "cancel", "never mind", "stop", "stop listening",
             "exit", "stop skyfall", "mute", "toggle mic", "pause", "standby", "go to sleep", "move", "keyboard",
-            "confirm", "confirm action", "practice restart", "practice recovery", "no touch used", "i used help",
+            "confirm", "confirm action", "check recovery", "practice recovery", "i needed help",
+            "report recovery no touch", "report recovery needed help", "no touch used", "i used help",
             "what can i do here", "recover draft", "read draft", "save this for later", "forget draft",
             "order food", "stock quote")
 

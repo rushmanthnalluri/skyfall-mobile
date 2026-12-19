@@ -22,7 +22,6 @@ internal class Session(
     private val onStop: () -> Unit,
 ) {
     private val phone = Phone(service)
-    private val restartPractice = RestartPractice()
     private val recoveryCheck = RecoveryCheck(service)
     private val speechPreferences = SpeechPreferences.load(service)
     private val draftStore = RecoverableDraftStore(service)
@@ -57,7 +56,7 @@ internal class Session(
     private val speech = Speech(service, { input(it, true) }, ::micFailed,
         micInterrupted = { recoveryCheck.observed(RecoveryCheck.Case.MIC) }) {
         if (recoveryCheck.micReady()) {
-            reply(RecoveryCheck.REPORT_PROMPT)
+            reply(RecoveryCheck.MIC_PROMPT)
         } else if (!busy) pill.show(when {
             standby -> "Standby  ·  Say Skyfall wake up"
             guided != null -> "Listening  ·  $last"
@@ -66,20 +65,27 @@ internal class Session(
             else -> "Listening  ·  Skyfall"
         })
     }
-    private val timeout = Runnable {
-        if (voice) recoveryCheck.observed(RecoveryCheck.Case.IDLE)
-        close()
+    private val timeout = Runnable { close(RecoveryCheck.Case.IDLE) }
+
+    private fun cancelCheck() {
+        recoveryCheck.cancel()
+        pill.recoveryDisplay(null)
     }
 
     fun start(goal: String?, paused: Boolean = false) {
         standby = paused
-        if (voice && paused) recoveryCheck.reopenedFromShortcut()
+        val interrupted = recoveryCheck.active() && !(voice && paused && recoveryCheck.reopenedFromShortcut())
+        val assisted = interrupted && voice && !paused && recoveryCheck.assistedOnly()
+        if (interrupted && !assisted) cancelCheck()
         pill.mic(voice,false)
         speech.enable(voice)
         resetTimer()
         if (paused) reply("Say Skyfall wake up to start, or stop to close.")
-        else if (goal == null) reply(if (recoveryCheck.awaitingAssistedReport())
-            RecoveryCheck.ASSISTED_PROMPT else welcome())
+        else if (goal == null) reply(when {
+            assisted -> "Use a backup way to control your phone. " + RecoveryCheck.ASSISTED_PROMPT
+            interrupted -> "Check interrupted. " + recoveryCheck.hint()
+            else -> welcome()
+        })
         else main.postDelayed({ if (!closed && epoch == 0) input("task $goal", false) },900)
     }
 
@@ -87,8 +93,7 @@ internal class Session(
     fun recover(): Boolean {
         if (!voice || closed || !phone.ready()) return false
         if (!muted && !standby) return true
-        if (muted) restartPractice.reopenedFromShortcut()
-        recoveryCheck.reopenedFromShortcut()
+        if (!recoveryCheck.reopenedFromShortcut()) cancelCheck()
         clearReading()
         reset()
         history.finish()
@@ -103,11 +108,8 @@ internal class Session(
         return true
     }
 
-    private fun welcome(): String =
-        tutorial.welcome() + if (VoiceShortcut.enabled(service) &&
-            RestartPractice.result(service) != RestartPractice.Result.NO_TOUCH_REPORTED) {
-            " Say practice restart to check recovery after mute."
-        } else ""
+    private fun welcome(): String = tutorial.welcome() +
+        if (recoveryCheck.passed()) "" else " " + recoveryCheck.hint()
 
     private fun resetTimer() {
         main.removeCallbacks(timeout)
@@ -122,7 +124,7 @@ internal class Session(
 
     private fun micFailed(reason: String) {
         if (closed) return
-        restartPractice.cancel()
+        cancelCheck()
         clearReading()
         reset()
         history.finish()
@@ -140,22 +142,20 @@ internal class Session(
         if (closed) return
         if (!spoken) {
             tutorial.opened(null)
-            restartPractice.cancel()
+            cancelCheck()
+            if (raw == "move") return pill.move()
         }
         val phrase = raw.trim().replaceFirst(Regex("^skyfall[, ]+", RegexOption.IGNORE_CASE), "")
         val command = normalize(phrase)
         if (command in setOf("stop", "stop listening", "exit", "stop skyfall")) {
-            if (spoken) recoveryCheck.observed(RecoveryCheck.Case.STOP)
-            return close()
+            return close(RecoveryCheck.Case.STOP.takeIf { spoken })
         }
         if (standby && command != "toggle mic") {
             if (spoken && isWakePhrase(raw)) {
                 standby = false
                 resetTimer()
                 if (recoveryCheck.wokeByVoice()) {
-                    reply(RecoveryCheck.REPORT_PROMPT)
-                } else if (restartPractice.wakeByVoice()) {
-                    reply("Did you reopen Skyfall without touch or help? Say no touch used, or I used help.")
+                    reply("Now say home, then open Clock. If you needed touch or help, say I used help.")
                 } else reply(welcome())
             }
             return
@@ -164,46 +164,33 @@ internal class Session(
         if (voice && !muted && !pill.editing) speech.enable(true)
         val availableForPractice = spoken && voice && !muted && !busy && !asking && !approval.waiting &&
             !recipients.waiting && task == null && draft == null && guided == null && !pill.editing
-        val recoveryCase = RecoveryCheck.caseFor(command)
-        if (recoveryCase != null && availableForPractice) {
-            if (recoveryCase != RecoveryCheck.Case.MIC && !VoiceShortcut.enabled(service)) {
-                return reply("Enable the Skyfall Voice shortcut first and keep a backup way to control your phone.")
+        if (availableForPractice) {
+            val recoveryCase = if (command == "check recovery") {
+                recoveryCheck.next() ?: return reply(recoveryCheck.hint())
+            } else RecoveryCheck.caseFor(command)
+            if (recoveryCase != null) {
+                if (recoveryCase != RecoveryCheck.Case.MIC && !VoiceShortcut.enabled(service)) {
+                    return reply("Enable the Skyfall Voice shortcut first and keep a backup way to control your phone.")
+                }
+                grid.hide()
+                pill.recoveryDisplay(recoveryCase)
+                return reply(recoveryCheck.begin(recoveryCase))
             }
-            restartPractice.cancel()
-            return reply(recoveryCheck.begin(recoveryCase))
-        }
-        if (availableForPractice && command in setOf("report recovery no touch", "report recovery needed help")) {
-            val noTouch = command == "report recovery no touch"
-            val checked = recoveryCheck.report(noTouch)
-                ?: return reply("This recovery check did not reach the report step. Try practice restart again.")
-            return reply("Recorded: ${checked.spokenName}. " +
-                if (noTouch) "You reported recovery without touch or help."
-                else "You reported needing help. Keep a backup way to control your phone.")
+            val noTouch = command in setOf("report recovery no touch", "no touch used")
+            if (noTouch || command in setOf("report recovery needed help", "i used help", "i needed help")) {
+                val checked = recoveryCheck.report(noTouch)
+                    ?: return reply(if (recoveryCheck.waitingForClock()) "Say home, then open Clock first."
+                        else "The check has not reached the report step. Say check recovery to try again.")
+                pill.recoveryDisplay(null)
+                val result = when {
+                    !noTouch -> "You reported needing help. Use a backup way to control your phone."
+                    checked == RecoveryCheck.Case.MIC -> "You reported microphone recovery without help."
+                    else -> "You reported ${checked.spokenName} recovery without help. ${recoveryCheck.count(checked)} of 2."
+                }
+                return reply("$result ${recoveryCheck.hint()}")
+            }
         }
         when (command) {
-            "practice restart" -> if (!busy && !approval.waiting && !recipients.waiting &&
-                !asking && task == null && draft == null && guided == null && !pill.editing) {
-                if (!spoken || !voice || muted || !VoiceShortcut.enabled(service)) {
-                    return reply("Enable the Skyfall Voice shortcut, then say practice restart while listening.")
-                }
-                recoveryCheck.cancel()
-                RestartPractice.save(service, null)
-                restartPractice.begin()
-                return reply("Keep a backup way to control your phone ready. When ready, say mute. " +
-                    "Then ask your phone assistant to open Skyfall Voice and say Skyfall wake up. To skip, say cancel.")
-            }
-            "no touch used", "i used help" -> if (spoken) {
-                val answer = if (command == "no touch used") RestartPractice.Result.NO_TOUCH_REPORTED
-                    else RestartPractice.Result.HELP_USED
-                val result = restartPractice.resultAfterWake(answer)
-                if (result != null && VoiceShortcut.enabled(service)) {
-                    RestartPractice.save(service, result)
-                    return reply(if (result == RestartPractice.Result.NO_TOUCH_REPORTED) {
-                        "Recorded: you restarted after mute without touch or help. " +
-                            "Check stop, idle timeout and screen off separately before relying on voice control."
-                    } else "Recorded: help was needed after mute. Keep a backup way to control your phone.")
-                }
-            }
             "move" -> return pill.move()
             "keyboard" -> {
                 speech.enable(false)
@@ -211,7 +198,7 @@ internal class Session(
             }
             "pause", "standby", "go to sleep" -> {
                 if (!voice || muted) return reply("Start voice to use standby.")
-                restartPractice.cancel()
+                cancelCheck()
                 clearReading()
                 standby = true
                 grid.hide()
@@ -221,8 +208,8 @@ internal class Session(
                 if (!voice) return
                 muted = !muted
                 val practicing = muted && spoken && command == "mute" &&
-                    VoiceShortcut.enabled(service) && restartPractice.mutedByVoice()
-                if (!practicing) restartPractice.cancel()
+                    VoiceShortcut.enabled(service) && recoveryCheck.observed(RecoveryCheck.Case.MUTE)
+                if (!practicing) cancelCheck()
                 if (muted) {
                     grid.hide()
                     clearReading()
@@ -242,8 +229,7 @@ internal class Session(
                 return
             }
             "cancel", "never mind" -> {
-                recoveryCheck.cancel()
-                restartPractice.cancel()
+                cancelCheck()
                 grid.hide()
                 return end("Cancelled")
             }
@@ -264,14 +250,17 @@ internal class Session(
                 approval.waiting -> reviewPrompt
                 else -> "Try open Maps, read screen, tap five, dictate, show grid, or call a contact. " +
                     (if (BuildConfig.VOICE_ONLY) "" else "Say order food, stock quote, or task before an AI request. ") +
-                    "Say pause for standby or stop to finish. Say what can I do here for suggestions. For recovery, say practice restart, practice restart stop, practice restart idle, practice restart screen off, or practice restart microphone."
+                    "Say pause for standby or stop to finish. Say what can I do here for suggestions. For recovery, say check recovery. For an optional microphone check, say practice restart microphone."
             })
             "" -> return
         }
         val mayUseAlias = spoken && voice && !muted && !busy && task == null && guided == null &&
             draft == null && !asking && !approval.waiting && !recipients.waiting && !pill.editing &&
-            !restartPractice.active() && !recoveryCheck.active()
-        restartPractice.cancel()
+            !recoveryCheck.active()
+        if (!busy && recoveryCheck.active() && !(recoveryCheck.waitingForClock() &&
+                command in setOf("home", "go home", "open clock"))) {
+            cancelCheck()
+        }
         if (command == "no" && !asking && draft == null && guided == null) { grid.hide(); return end("Cancelled") }
         if (busy) return
         if (recipients.waiting) {
@@ -564,8 +553,12 @@ internal class Session(
             val run = task
             if (run == null) {
                 if (spoken && step.op == Op.APP && step.value == "clock") {
+                    if (recoveryCheck.waitingForClock()) return@async verifyRecovery()
                     tutorial.opened(phone.launchedPackage)
                     return@async end("Say read screen to hear the numbered controls.", "Dispatched")
+                }
+                if (step.op == Op.HOME && recoveryCheck.waitingForClock()) {
+                    return@async end("Now say open Clock.", "Home dispatched")
                 }
                 val tab = tutorial.target(step, screen)
                 if (tab != null) return@async verifyTab(tab)
@@ -596,6 +589,22 @@ internal class Session(
         }, done)
     }
 
+    private fun verifyRecovery() {
+        val pkg = phone.launchedPackage
+        val previous = phone.previousPackage
+        if (pkg == null || previous.isNullOrBlank() || pkg == previous) {
+            return end("I could not verify a new launch. Say home, then open Clock.", "Clock unverified")
+        }
+        awaitScreen({ it.pkg == pkg }) { result ->
+            if (recoveryCheck.clockOpened(previous, pkg, result?.pkg)) {
+                end("Clock is open. " + RecoveryCheck.REPORT_PROMPT, "Clock observed")
+            } else {
+                cancelCheck()
+                end("Clock not verified. Keep a backup ready. Say check recovery to retry.", "Clock unverified")
+            }
+        }
+    }
+
     private fun verifyTab(tab: ClockTab) {
         awaitScreen(tab::matches) { result ->
             if (result == null) {
@@ -604,10 +613,7 @@ internal class Session(
                 tutorial.verified()
                 Profile.prefs(service).edit { putBoolean("verifiedClockTab", true) }
                 val controls = result.reading(false).firstOrNull().orEmpty()
-                val next = if (VoiceShortcut.enabled(service) &&
-                    RestartPractice.result(service) != RestartPractice.Result.NO_TOUCH_REPORTED) {
-                    " Next, say practice restart to check recovery after mute."
-                } else ""
+                val next = ". " + recoveryCheck.hint()
                 end("${tab.label} selected. Clock lesson complete. $controls$next", "Tab verified")
             }
         }
@@ -692,8 +698,9 @@ internal class Session(
         private val draftWorker = Executors.newSingleThreadExecutor()
     }
 
-    fun close() {
+    fun close(cause: RecoveryCheck.Case? = null) {
         if (closed) return
+        if (!voice || cause == null || !recoveryCheck.observed(cause)) recoveryCheck.cancel()
         closed = true
         if (busy || approval.waiting || asking || recipients.waiting || draft != null) history.add("Stopped")
         reset()

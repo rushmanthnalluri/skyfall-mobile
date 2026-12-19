@@ -22,7 +22,6 @@ import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.voice.Profile
 import dev.skyfall.portal.voice.RecoveryCheck
 import dev.skyfall.portal.voice.SpeechPreferences
-import dev.skyfall.portal.voice.RestartPractice
 import dev.skyfall.portal.voice.Sessions
 import dev.skyfall.portal.voice.VoiceActivity
 import dev.skyfall.portal.voice.VoiceShortcut
@@ -32,7 +31,7 @@ import dev.skyfall.portal.voice.VoiceStartActivity
 class MainActivity : AppCompatActivity() {
     private lateinit var ui: ActivityWelcomeBinding
     private val restartListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == RestartPractice.RESULT_KEY || RecoveryCheck.isDashboardKey(key)) refreshRestartStatus()
+        if (RecoveryCheck.isDashboardKey(key)) refreshRestartStatus()
     }
     private val micGranted get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
@@ -148,15 +147,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshRestartStatus() {
+        val check = RecoveryCheck(this)
         ui.restartStatus.setText(when {
             !VoiceShortcut.enabled(this) -> R.string.home_restart_off
-            else -> when (RestartPractice.result(this)) {
-                RestartPractice.Result.NO_TOUCH_REPORTED -> R.string.home_restart_reported
-                RestartPractice.Result.HELP_USED -> R.string.home_restart_assisted
-                null -> R.string.home_restart_pending
-            }
+            check.passed() && micGranted && StateHub.isAccessibilityReady() &&
+                SpeechPreferences.load(this).canStart(this) -> R.string.home_restart_reported
+            else -> R.string.home_restart_pending
         })
         val lines = listOf(
+            RecoveryCheck.Case.MUTE to R.string.home_recovery_case_mute,
             RecoveryCheck.Case.STOP to R.string.home_recovery_case_stop,
             RecoveryCheck.Case.IDLE to R.string.home_recovery_case_idle,
             RecoveryCheck.Case.SCREEN_OFF to R.string.home_recovery_case_screen_off,
@@ -167,9 +166,13 @@ class MainActivity : AppCompatActivity() {
                 RecoveryCheck.Result.HELP_REPORTED -> R.string.home_recovery_result_assisted
                 null -> R.string.home_recovery_result_unverified
             }
-            getString(R.string.home_recovery_result_line, getString(label), getString(result))
+            val detail = if (case == RecoveryCheck.Case.MIC) getString(result)
+                else getString(R.string.home_recovery_count, getString(result), check.count(case))
+            getString(R.string.home_recovery_result_line, getString(label), detail)
         }
-        ui.advancedRecoveryStatus.text = lines.joinToString("\n")
+        val lesson = if (Profile.prefs(this).getBoolean("verifiedClockTab", false)) R.string.home_clock_done
+            else R.string.home_clock_pending
+        ui.advancedRecoveryStatus.text = (listOf(getString(lesson)) + lines).joinToString("\n")
     }
 
     private fun refresh() {

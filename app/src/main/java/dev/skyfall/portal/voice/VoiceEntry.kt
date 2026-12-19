@@ -34,7 +34,6 @@ internal object VoiceShortcut {
         context.packageManager.setComponentEnabledSetting(
             ComponentName(context, VoiceLauncherActivity::class.java), state, PackageManager.DONT_KILL_APP)
         if (!enabled) {
-            RestartPractice.save(context, null)
             RecoveryCheck(context).invalidateShortcutResults()
         }
     }
@@ -59,8 +58,7 @@ internal object Sessions {
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                RecoveryCheck(bridge).observed(RecoveryCheck.Case.SCREEN_OFF)
-                stop()
+                if (intent.action == Intent.ACTION_SCREEN_OFF) active?.close(RecoveryCheck.Case.SCREEN_OFF)
             }
         }
         try {

@@ -10,7 +10,7 @@ import dev.skyfall.portal.R
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.service.ServerLifecycleManager
 import dev.skyfall.portal.voice.VoiceShortcut
-import dev.skyfall.portal.voice.RestartPractice
+import dev.skyfall.portal.voice.RecoveryCheck
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -38,16 +38,20 @@ class WelcomeTest {
         assertFalse(ServerLifecycleManager.isWsRunning())
         val shortcut = home.findViewById<CompoundButton>(R.id.shortcut)
         val status = home.findViewById<TextView>(R.id.restartStatus)
-        assertTrue(status.text.contains("not done"))
+        assertTrue(status.text.contains("Setup incomplete"))
         shortcut.performClick()
         assertTrue(VoiceShortcut.enabled(home))
-        assertTrue(status.text.contains("practice restart"))
-        RestartPractice.save(home, RestartPractice.Result.HELP_USED)
-        assertTrue(status.text.contains("needing help"))
-        RestartPractice.save(home, RestartPractice.Result.NO_TOUCH_REPORTED)
-        assertTrue(status.text.contains("You reported"))
+        assertTrue(status.text.contains("check recovery"))
+        val results = home.findViewById<TextView>(R.id.advancedRecoveryStatus)
+        val check = RecoveryCheck(home)
+        check.begin(RecoveryCheck.Case.MUTE)
+        check.observed(RecoveryCheck.Case.MUTE)
+        check.report(false)
+        assertTrue(results.text.contains("needing touch or help"))
+        assertTrue(status.text.contains("Backup access needed"))
+        assertTrue(results.text.contains("0 of 2"))
         shortcut.performClick()
-        assertTrue(status.text.contains("not done"))
+        assertTrue(status.text.contains("Setup incomplete"))
         assertFalse(VoiceShortcut.enabled(home))
         home.finish()
     }

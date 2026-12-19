@@ -6,7 +6,7 @@
 
 Use a test phone with the signed candidate. Record the version, Android build, device, launcher, speech service and assistant. Run the cases on at least two physical phones with different Android distributions. Record whether the participant used an existing voice assistant, another access method or a helper for installation, permissions and unlocking. Separate this initial assistance from everyday performance.
 
-Use the guided mute check first. With a backup ready, say “practice restart” in an active voice session with the shortcut enabled. Say “mute”, have the existing assistant open Skyfall Voice, then say “Skyfall wake up”. Report “no touch used” only if you did not touch the phone or need someone’s help. If you needed either, say “I used help”. The home screen records that self-report; Skyfall cannot tell whether the launcher came from the assistant or from touch. A cancelled, interrupted, or unfinished check is not a pass. This check does not replace the following cases or participant observation.
+Use the [guided recovery sequence](voice.md#recovery-checks) in the Hands-Free test build. With a backup ready, say “check recovery”. For each restart, ask the existing assistant to open Skyfall Voice, say “Skyfall wake up”, “home”, then “open Clock”. Confirm that the correct Clock app came to the foreground. Report “no touch used” only after an independent return. Otherwise say “I used help”. Test each case twice consecutively. Record the observer’s result independently of the on-device self-report. Also test that Resume, typing, dashboard restart, an unchanged screen and a missed wake phrase never count as independent recovery.
 
 | Starting point | What to try | What must happen |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Invite people who cannot use touch. Obtain informed consent, support their norma
 
 Use one row per participant, device, case and attempt. Record **independent**, **assisted**, **blocked** or **not tested**. Track elapsed time, recognition retries, wrong actions, help needed, recovery method and the participant’s own assessment. Use a pseudonymous ID. Keep completed records outside the public repository.
 
-| ID | Device and OS | Case | Attempt | Outcome | Seconds | Retries | Error or barrier | Assistance | Recovery | Feedback |
+| ID | Device, OS and assistant | Case | Attempt | Outcome | Seconds | Retries | Error or barrier | Assistance | Recovery | Feedback |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | | | | | |
 
@@ -49,11 +49,11 @@ Use one row per participant, device, case and attempt. Record **independent**, *
 
 ## Preparing a test build
 
-Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Keep the test keystore, credentials and any backup outside Git and outside the release assets. The signing script expects a PKCS12 test keystore named `test.p12` with alias `skyfall-test` and its password in a private file named `password` in `SKYFALL_TEST_KEY_DIR` (default `~/.android/skyfall-preview`).
+Use JDK 21 and Android SDK 36 with Build Tools 35.0.0. Keep the test keystore, credentials and any backup outside Git and outside the release assets. The signing script expects a PKCS12 test keystore named `test.p12` with alias `skyfall-test` and its password in a private file named `password` in `SKYFALL_TEST_KEY_DIR` (default `~/.android/skyfall-preview`).
 
 ```sh
-./gradlew testDebugUnitTest lintDebug assembleRelease -Pskyfall.versionName=1.1.0-rc.1 -Pskyfall.versionCode=2
-./scripts/sign-test-apk.sh
+./gradlew testDebugUnitTest lintDebug lintVoiceRelease assembleVoiceRelease -Pskyfall.versionName=1.1.0-rc.2 -Pskyfall.versionCode=3
+./scripts/sign-test-apk.sh voiceRelease
 ```
 
-The script verifies the signature and writes the APK and SHA-256 checksum to `dist/`. Attach those two files to a draft and verify both checksums before publishing a testing pre-release. The test identity is distinct from a development debug certificate. Android will refuse an in-place update from a differently signed installation with the same package name. Use a separate test device to avoid losing existing app data.
+The script checks the Hands-Free manifest, Accessibility configuration, signature and alignment, then writes the APK and SHA-256 checksum to `dist/`. Attach those two files to a draft and verify both checksums before publishing a testing pre-release. The test identity is distinct from a development debug certificate. Android will refuse an in-place update from a differently signed installation with the same package name. Use a separate test device to avoid losing existing app data.

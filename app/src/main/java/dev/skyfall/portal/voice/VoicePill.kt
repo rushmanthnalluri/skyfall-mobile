@@ -68,7 +68,7 @@ internal class VoicePill(private val context: Context, private val command: (Str
     val editing get() = editor.isVisible
 
     init {
-        button("Move") { move() }
+        button("Move") { command("move") }
         button("Stop") { command("stop") }.setTextColor(Color.rgb(253,164,175))
         root.addView(status)
         root.addView(editor)
@@ -78,6 +78,20 @@ internal class VoicePill(private val context: Context, private val command: (Str
         }
         wm.addView(root,params)
     }
+    fun recoveryDisplay(loss: RecoveryCheck.Case?) {
+        val keepOn = when (loss) {
+            RecoveryCheck.Case.IDLE -> true
+            RecoveryCheck.Case.SCREEN_OFF -> false
+            else -> Profile.prefs(context).getBoolean("voiceAwake", false)
+        }
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val flags = if (keepOn) params.flags or flag else params.flags and flag.inv()
+        if (params.flags != flags) {
+            params.flags = flags
+            wm.updateViewLayout(root, params)
+        }
+    }
+
     fun show(message: String) { status.text = message }
     fun mic(enabled: Boolean, muted: Boolean) {
         mute.visibility = if (enabled) View.VISIBLE else View.GONE

@@ -4,7 +4,7 @@
 
 1. On **Try voice control**, choose **Allow accessibility**. Read the disclosure and select **Skyfall Portal Bridge** in Android settings. Allow it and return to Skyfall.
 2. Allow the microphone while using the app. No provider, pairing code, notification access or separate display overlay permission is needed. **Android speech recognition may process your audio online.** If the phone restricts sideloaded apps, review Android’s security guidance with someone you trust before proceeding.
-3. Wait for **Listening** and say “open Clock”, then “read screen”. Choose a safe tab such as Timer. Say “tap” followed by its spoken number. Use “read screen” to verify the result. If Clock is missing, try another installed app by its launcher name.
+3. Wait for **Listening** and say “open Clock”, then “read screen”. Choose an unselected tab such as Timer and say “tap” followed by its spoken number. Skyfall checks the same Clock window for a change to selected or checked, then reads the new controls. Say “read more” for another page. If Clock is missing or the tab state is inaccessible, the lesson stays incomplete. Other voice commands still work.
 4. Enable the **Skyfall Voice** shortcut on the home screen to try hands-free recovery. Keep your existing wake-word assistant as the default. Ask it to “open Skyfall Voice” on the unlocked phone. When Skyfall announces standby, say **“Skyfall wake up”**. The launcher never accepts a command from another app. The shortcut starts the mic in standby after a stop or a mute, and discards pending requests on recovery. Support varies across Android assistants and launchers.
 5. Optional settings for contacts, calls, SMS, keeping the screen awake and AI are in **Voice settings and optional AI tasks**. They are off by default.
 
@@ -25,7 +25,21 @@ Speak one instruction at a time. Skyfall pauses recognition while speaking so it
 
 ### Recovery checks
 
-Use a backup input method before practicing. With the shortcut enabled, ask a compatible assistant to open **Skyfall Voice** when the phone is unlocked. Say “Skyfall wake up” once you hear standby. Try “practice restart” for mute or “practice restart stop”, “practice restart idle”, “practice restart screen off” and “practice restart microphone” for separate checks. For the idle check, keep the unlocked screen on while you wait; if the screen turns off first, it is a different case. Results are self-reported, since Skyfall cannot identify whether a launcher was opened by voice, touch or another input. Use Android’s normal unlock method. A microphone check records only recognizer-reported interruption followed by readiness; it cannot name which app used the microphone.
+Keep a backup access method available and try these checks with someone nearby. Setup requires the Clock lesson and **two consecutive independent returns per restart case**. While listening, say **“check recovery”** for the next case. You can also request one directly.
+
+| Say | What to do |
+| --- | --- |
+| “Practice restart” | Say “mute”. Leave Resume alone. |
+| “Practice restart stop” | Say “stop”. |
+| “Practice restart idle” | Remain silent until the session ends after five minutes. Skyfall requests that the screen stay on during this check. |
+| “Practice restart screen off” | Let the screen sleep or turn it off using your normal access method. Wake it and unlock normally. Skyfall cannot unlock Android. |
+
+1. On the unlocked phone, ask your existing assistant to **open Skyfall Voice**. Wait for standby and say **“Skyfall wake up”**.
+2. Say **“home”**, wait for the prompt, then say **“open Clock”**. Skyfall checks that Clock came to the foreground from a different app.
+3. Say **“no touch used”** only if your assistant reopened Skyfall and you completed the whole attempt without touch or help, including unlocking. Otherwise say **“I used help”**. Android cannot tell Skyfall who opened the shortcut. These results are self-reports.
+4. Say **“check recovery”** again to continue. Using the dashboard, Resume or typed input cannot count as an independent return. Help, cancellation or an interrupted attempt resets that case’s streak. Attempts expire after ten minutes, including the idle wait. Disabling the shortcut or changing the detected assistant or recognition configuration clears restart results.
+
+“Practice restart microphone” is a separate optional check. After a recognizer-reported interruption and return to listening, say “report recovery no touch” or “report recovery needed help”. Skyfall cannot tell which app used the mic. A fatal error keeps the mic off and uses Android text-to-speech to explain the next step when available.
 
 ### Speech and personal phrases
 

@@ -9,18 +9,24 @@ import android.os.Bundle
 import android.os.Looper
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import androidx.core.view.descendants
 import androidx.test.core.app.ApplicationProvider
 import dev.skyfall.portal.core.StateHub
 import dev.skyfall.portal.service.SkyfallAccessibilityService
+import java.time.Duration
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.shadows.ShadowTextToSpeech
-import java.time.Duration
+import org.robolectric.shadows.ShadowWindowManagerImpl
 
 @RunWith(RobolectricTestRunner::class)
 class RecoveryTest {
@@ -43,7 +49,7 @@ class RecoveryTest {
             addIntentFilterForService(recognition, IntentFilter(RecognitionService.SERVICE_INTERFACE))
         }
         Profile.prefs(app).edit().putBoolean("configured", true).apply()
-        RestartPractice.save(app, null)
+        RecoveryCheck(app).invalidateShortcutResults()
         VoiceShortcut.set(app, true)
         val bridge = Robolectric.buildService(SkyfallAccessibilityService::class.java).create()
         StateHub.accessibilityService = bridge.get()
@@ -82,32 +88,35 @@ class RecoveryTest {
     @Test fun mutePracticeRecordsResultOnlyAfterShortcutAndSpokenWake() = withVoice { app ->
         val launch = Intent(app, VoiceLauncherActivity::class.java).setAction(Intent.ACTION_MAIN)
         speak("no touch used")
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
         speak("practice restart")
         speak("no touch used")
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
         speak("practice restart")
         speak("mute")
         assertTrue(shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).isDestroyed)
         Robolectric.buildActivity(VoiceLauncherActivity::class.java, launch).setup()
         main.idleFor(Duration.ofSeconds(6))
         speak("no touch used")
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
         speak("Skyfall wake up")
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
         speak("no touch used")
-        assertEquals(RestartPractice.Result.NO_TOUCH_REPORTED, RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
+        assertTrue(RecoveryCheck(app).waitingForClock())
+        assertTrue(RecoveryCheck(app).clockOpened("home", "clock", "clock"))
+        speak("no touch used")
+        assertEquals(1, RecoveryCheck(app).count(RecoveryCheck.Case.MUTE))
 
         speak("practice restart")
-        assertNull(RestartPractice.result(app))
         speak("mute")
         Robolectric.buildActivity(VoiceLauncherActivity::class.java, launch).setup()
         main.idleFor(Duration.ofSeconds(6))
         speak("Skyfall wake up")
         speak("I used help")
-        assertEquals(RestartPractice.Result.HELP_USED, RestartPractice.result(app))
+        assertEquals(RecoveryCheck.Result.HELP_REPORTED, RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
         VoiceShortcut.set(app, false)
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
     }
 
     @Test fun interruptedPracticeCannotBeCompletedByARegularWake() = withVoice { app ->
@@ -115,7 +124,7 @@ class RecoveryTest {
         speak("pause")
         speak("Skyfall wake up")
         speak("no touch used")
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
         speak("practice restart")
         speak("mute")
         app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
@@ -126,7 +135,7 @@ class RecoveryTest {
         main.idleFor(Duration.ofSeconds(6))
         speak("Skyfall wake up")
         speak("no touch used")
-        assertNull(RestartPractice.result(app))
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.MUTE))
     }
 
     @Test fun shortcutReopensMutedSessionInStandbyAndScreenOffClosesIt() = withVoice { app ->
@@ -147,5 +156,55 @@ class RecoveryTest {
         val start = shadowOf(app).nextStartedService
         assertEquals(VoiceMicService::class.java.name, start.component!!.className)
         assertEquals("standby", start.action)
+    }
+
+    @Test fun resumeButtonDisqualifiesTheAttempt() = withVoice { app ->
+        val check = RecoveryCheck(app)
+        speak("check recovery")
+        speak("mute")
+        assertTrue(check.active())
+        val wm = StateHub.accessibilityService!!.getSystemService(WindowManager::class.java)
+        val roots = Shadow.extract<ShadowWindowManagerImpl>(wm).views
+        val buttons = roots.filterIsInstance<ViewGroup>().flatMap { it.descendants.toList() }.filterIsInstance<Button>()
+        buttons.single { it.text == "Resume" }.performClick()
+        main.idleFor(Duration.ofSeconds(6))
+        assertFalse(check.active())
+        assertEquals(0, check.count(RecoveryCheck.Case.MUTE))
+    }
+
+    @Test fun stopIdleAndScreenOffCanOnlyContinueThroughTheShortcut() = withVoice { app ->
+        val check = RecoveryCheck(app)
+        for (cause in listOf("stop", "idle", "screen off")) {
+            speak("practice restart $cause")
+            when (cause) {
+                "stop" -> speak("stop")
+                "idle" -> main.idleFor(Duration.ofSeconds(301))
+                else -> {
+                    app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+                    main.idle()
+                }
+            }
+            assertFalse(Sessions.running())
+            assertTrue(check.active())
+            Sessions.launch(app, null, standby = true) {}
+            shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+            main.idleFor(Duration.ofSeconds(6))
+            speak("Skyfall wake up")
+            assertTrue(check.waitingForClock())
+            speak("I used help")
+            assertFalse(check.active())
+        }
+    }
+
+    @Test fun dashboardRestartCanOnlyReportHelp() = withVoice { app ->
+        speak("practice restart stop")
+        speak("stop")
+        Sessions.launch(app, null) {}
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        main.idleFor(Duration.ofSeconds(6))
+        speak("no touch used")
+        assertNull(RecoveryCheck.result(app, RecoveryCheck.Case.STOP))
+        speak("I used help")
+        assertEquals(RecoveryCheck.Result.HELP_REPORTED, RecoveryCheck.result(app, RecoveryCheck.Case.STOP))
     }
 }

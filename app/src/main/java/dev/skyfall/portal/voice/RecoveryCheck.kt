@@ -8,7 +8,7 @@ import androidx.core.content.edit
 
 /** Stores event milestones, never audio, transcripts, or the source of a launcher input. */
 internal class RecoveryCheck(
-    context: Context,
+    private val context: Context,
     private val uptime: () -> Long = SystemClock::elapsedRealtime,
     private val wallTime: () -> Long = System::currentTimeMillis,
     private val bootCount: () -> Int = {
@@ -16,19 +16,61 @@ internal class RecoveryCheck(
     },
 ) {
     enum class Case(val spokenName: String) {
-        STOP("stop"), IDLE("idle timeout"), SCREEN_OFF("screen off"), MIC("microphone interruption"),
+        MUTE("mute"), STOP("stop"), IDLE("idle timeout"), SCREEN_OFF("screen off"), MIC("microphone interruption"),
     }
     enum class Result { NO_TOUCH_REPORTED, HELP_REPORTED }
-    private enum class Phase { ARMED, OBSERVED, REOPENED, AWAITING_REPORT }
+    private enum class Phase { ARMED, OBSERVED, REOPENED, AWAITING_CLOCK, AWAITING_REPORT, ASSISTED_ONLY }
     private data class Attempt(val case: Case, val phase: Phase, val start: Long, val wall: Long, val boot: Int)
 
     private val prefs = Profile.prefs(context)
 
+    // Older results did not include a successful Clock launch and cannot qualify for setup.
+    private fun configuration(): String {
+        fun setting(key: String) = runCatching { Settings.Secure.getString(context.contentResolver, key) }.getOrNull()
+        val speech = SpeechPreferences.load(context)
+        return listOf(android.os.Build.FINGERPRINT, setting("assistant"), setting("voice_interaction_service"),
+            setting("voice_recognition_service"), speech.locale.tag, speech.onDeviceOnly).joinToString("|")
+    }
+
+    private fun checkConfiguration() {
+        val key = configuration()
+        if (prefs.getString(CONFIG_KEY, null) != key) {
+            prefs.edit {
+                putString(CONFIG_KEY, key)
+                remove(PENDING_KEY)
+                Case.entries.forEach {
+                    remove(resultKey(it))
+                    remove(countKey(it))
+                }
+            }
+        }
+    }
+
+    init { checkConfiguration() }
+
+    fun count(case: Case) = prefs.getInt(countKey(case), 0)
+    fun next() = Case.entries.firstOrNull { it != Case.MIC && count(it) < 2 }
+    fun passed(): Boolean {
+        checkConfiguration()
+        return read()?.case.let { it == null || it == Case.MIC } && VoiceShortcut.enabled(context) &&
+            next() == null && prefs.getBoolean("verifiedClockTab", false)
+    }
+
+    fun hint(): String {
+        if (passed()) return "Setup checks complete. Keep a backup ready."
+        if (!VoiceShortcut.enabled(context)) return "Keep a backup ready. Enable the Skyfall Voice shortcut to check recovery."
+        val case = next() ?: return "Say open Clock to try the Clock lesson."
+        return "Say check recovery to practice ${case.spokenName}. Keep a backup ready."
+    }
+
     fun begin(case: Case): String {
+        checkConfiguration()
+        cancel()
         write(Attempt(case, Phase.ARMED, uptime(), wallTime(), bootCount()))
         val step = when (case) {
+            Case.MUTE -> "When ready, say mute."
             Case.STOP -> "If ready, say stop."
-            Case.IDLE -> "Leave the unlocked phone alone for five minutes. If its screen turns off first, restart and try the screen off check instead."
+            Case.IDLE -> "Stay silent for five minutes. Skyfall will keep the screen on for this check. Wait for the session to end."
             Case.SCREEN_OFF -> "When ready, turn the screen off using your usual access method. Then wake and unlock your phone normally. Skyfall cannot unlock it."
             Case.MIC -> "If the recognizer reports that the microphone is busy or interrupted, wait for it to listen again. If safe, use your usual access method to switch briefly to another microphone app. This check cannot tell which app used the mic."
         }
@@ -54,18 +96,36 @@ internal class RecoveryCheck(
 
     fun reopenedFromShortcut(): Boolean = advance(Phase.OBSERVED, Phase.REOPENED) { it != Case.MIC }
 
-    fun wokeByVoice(): Boolean = advance(Phase.REOPENED, Phase.AWAITING_REPORT) { it != Case.MIC }
+    fun wokeByVoice(): Boolean = advance(Phase.REOPENED, Phase.AWAITING_CLOCK) { it != Case.MIC }
+
+    fun waitingForClock() = read()?.phase == Phase.AWAITING_CLOCK
+
+    fun clockOpened(previous: String?, launched: String?, foreground: String?): Boolean {
+        if (previous.isNullOrBlank() || launched.isNullOrBlank() || previous == launched || foreground != launched) return false
+        return advance(Phase.AWAITING_CLOCK, Phase.AWAITING_REPORT) { it != Case.MIC }
+    }
 
     fun micReady(): Boolean = advance(Phase.OBSERVED, Phase.AWAITING_REPORT) { it == Case.MIC }
 
     // A user can report needing help after opening Skyfall through an alternate method.
-    fun awaitingAssistedReport(): Boolean = read()?.let { it.phase != Phase.ARMED } == true
+    fun assistedOnly(): Boolean {
+        val attempt = read() ?: return false
+        if (attempt.phase == Phase.ARMED) return false
+        prefs.edit {
+            remove(countKey(attempt.case))
+            remove(resultKey(attempt.case))
+        }
+        write(attempt.copy(phase = Phase.ASSISTED_ONLY))
+        return true
+    }
 
     fun report(noTouch: Boolean): Case? {
+        checkConfiguration()
         val current = read() ?: return null
         if (current.phase == Phase.ARMED || (noTouch && current.phase != Phase.AWAITING_REPORT)) return null
         prefs.edit {
             remove(PENDING_KEY)
+            putInt(countKey(current.case), if (noTouch) (count(current.case) + 1).coerceAtMost(2) else 0)
             putString(resultKey(current.case), if (noTouch) Result.NO_TOUCH_REPORTED.name else Result.HELP_REPORTED.name)
         }
         return current.case
@@ -74,13 +134,24 @@ internal class RecoveryCheck(
     fun active(): Boolean = read() != null
 
     fun cancel() {
-        if (prefs.contains(PENDING_KEY)) prefs.edit { remove(PENDING_KEY) }
+        val raw = prefs.getString(PENDING_KEY, null) ?: return
+        val case = Case.entries.firstOrNull { it.name == raw.substringBefore(':') }
+        prefs.edit {
+            remove(PENDING_KEY)
+            if (case != null) {
+                remove(countKey(case))
+                remove(resultKey(case))
+            }
+        }
     }
 
     fun invalidateShortcutResults() {
         prefs.edit {
             remove(PENDING_KEY)
-            Case.entries.filterNot { it == Case.MIC }.forEach { remove(resultKey(it)) }
+            Case.entries.filterNot { it == Case.MIC }.forEach {
+                remove(resultKey(it))
+                remove(countKey(it))
+            }
         }
     }
 
@@ -112,20 +183,24 @@ internal class RecoveryCheck(
     }
 
     companion object {
-        private const val PENDING_KEY = "advancedRecoveryPending"
-        private const val RESULT_PREFIX = "advancedRecoveryResult."
+        private const val CONFIG_KEY = "recoveryConfiguration"
+        private const val PENDING_KEY = "clockRecoveryPending"
+        private const val RESULT_PREFIX = "clockRecovery."
         private const val TTL_MS = 10 * 60_000L
-        const val REPORT_PROMPT = "Say report recovery no touch if you recovered without touch or help, or report recovery needed help if you needed either."
+        const val REPORT_PROMPT = "If your assistant reopened Skyfall without touch or help, say no touch used. Otherwise say I used help."
+        const val MIC_PROMPT = "Listening again. Say report recovery no touch or report recovery needed help."
         const val ASSISTED_PROMPT = "If you used touch or help to restart, say report recovery needed help."
 
+        private fun countKey(case: Case) = RESULT_PREFIX + "count." + case.name
         private fun resultKey(case: Case) = RESULT_PREFIX + case.name
-        fun isDashboardKey(key: String?) = key?.startsWith(RESULT_PREFIX) == true
+        fun isDashboardKey(key: String?) = key == "verifiedClockTab" || key == PENDING_KEY || key?.startsWith(RESULT_PREFIX) == true
 
         fun result(context: Context, case: Case): Result? = result(Profile.prefs(context), case)
         private fun result(prefs: SharedPreferences, case: Case): Result? =
             Result.entries.firstOrNull { it.name == prefs.getString(resultKey(case), null) }
 
         fun caseFor(command: String): Case? = when (command) {
+            "practice restart", "practice restart mute" -> Case.MUTE
             "practice restart stop", "practice stop recovery" -> Case.STOP
             "practice restart idle", "practice idle recovery" -> Case.IDLE
             "practice restart screen off", "practice screen off recovery" -> Case.SCREEN_OFF

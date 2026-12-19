@@ -172,11 +172,14 @@ internal class Phone(val service: SkyfallAccessibilityService) {
         }
     }
 
+    @Volatile var previousPackage: String? = null
+        private set
     @Volatile var launchedPackage: String? = null
         private set
 
     @Suppress("DEPRECATION")
     private fun launch(name: String): Boolean {
+        previousPackage = service.rootInActiveWindow?.packageName?.toString()
         launchedPackage = null
         val pm = service.packageManager
         fun appLabel(text: String) = normalize(text).filterNot(Char::isWhitespace)
