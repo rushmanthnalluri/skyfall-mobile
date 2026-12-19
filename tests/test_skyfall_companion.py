@@ -3,6 +3,8 @@ import json
 import socket
 import threading
 import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from companion.skyfall_sdk import SkyfallAdbBridge, SkyfallClient, SkyfallRpcError
@@ -59,6 +61,25 @@ class SkyfallCompanionTests(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_studio_reports_invalid_rpc_input_and_stays_available(self) -> None:
+        hub = ReverseHubState()
+        with HTTPServer(("127.0.0.1", 0), make_http_handler(hub)) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            try:
+                for data in (b"{", b"[]", b'{"deviceId":"phone","method":"state","params":[]}'):
+                    with self.subTest(data=data), self.assertRaises(HTTPError) as err:
+                        urlopen(Request(base + "/api/rpc", data=data, method="POST"), timeout=2)
+                    with err.exception as response:
+                        self.assertEqual(response.code, 400)
+                        self.assertEqual(json.load(response)["status"], "error")
+                with urlopen(base + "/api/devices", timeout=2) as response:
+                    self.assertEqual(json.load(response), {"devices": []})
+            finally:
+                server.shutdown()
+                thread.join(timeout=2)
 
     def test_reverse_uplink_hub_rpc_and_event_forwarding(self) -> None:
         ws_port = _free_port()

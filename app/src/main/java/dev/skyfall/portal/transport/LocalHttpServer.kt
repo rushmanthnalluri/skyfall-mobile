@@ -3,6 +3,7 @@ package dev.skyfall.portal.transport
 import android.content.Context
 import dev.skyfall.portal.config.ConfigStore
 import dev.skyfall.portal.core.JsonPayloadBuilder
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -149,7 +150,8 @@ class LocalHttpServer(
             if (contentType.contains("application/x-www-form-urlencoded", ignoreCase = true)) {
                 decodeFormPairs(bodyText, params)
             } else if (bodyText.startsWith("{")) {
-                val json = JSONObject(bodyText)
+                val json = try { JSONObject(bodyText) }
+                catch (_: JSONException) { throw IllegalArgumentException("Malformed JSON request body") }
                 val keys = json.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()

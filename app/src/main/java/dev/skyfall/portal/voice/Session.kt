@@ -289,18 +289,12 @@ internal class Session(
                 if (!draftStore.enabled) return reply("Turn on recoverable drafts in Voice settings first. This draft is still open.")
                 if (buffer.text.isBlank()) return reply("Draft empty.")
                 val text = buffer.text
-                return draftOperation({
-                    val existing = draftStore.load()
-                    when {
-                        existing != null && existing != text -> "conflict"
-                        draftStore.save(text) -> "saved"
-                        else -> "failed"
-                    }
-                }) { result ->
+                return draftOperation({ draftStore.checkpoint(text, text) }) { result ->
                     when (result) {
-                        "saved" -> end("Draft saved on this phone. Nothing was sent.")
-                        "conflict" -> reply("Another draft is already saved. This draft is still open. Say discard saved draft before saving this one.")
-                        else -> reply("Could not save the draft. It is still open.")
+                        RecoverableDraftStore.WriteResult.SAVED -> end("Draft saved on this phone. Nothing was sent.")
+                        RecoverableDraftStore.WriteResult.DIFFERENT_DRAFT ->
+                            reply("Another draft is already saved. This draft is still open. Say discard saved draft before saving this one.")
+                        RecoverableDraftStore.WriteResult.FAILED -> reply("Could not save the draft. It is still open.")
                     }
                 }
             }
@@ -558,7 +552,7 @@ internal class Session(
             if (!success) return@async end("Action failed. Check the screen.")
             if (applyingLocalDraft && step.op == Op.TYPE) {
                 draftWorker.execute {
-                    if (draftStore.load() == step.value) draftStore.clear()
+                    runCatching { draftStore.clearIfMatches(step.value) }
                 }
             }
             history.add("${step.op}$id · dispatched")
@@ -643,10 +637,7 @@ internal class Session(
     private fun checkpointDraft(text: String, previous: String) {
         draftWorker.execute {
             val ok = runCatching {
-                val existing = draftStore.load()
-                if (existing != null && existing != previous) false
-                else if (text.isNotBlank()) draftStore.save(text)
-                else if (existing != null) draftStore.clear() else true
+                draftStore.checkpoint(previous, text) == RecoverableDraftStore.WriteResult.SAVED
             }.getOrDefault(false)
             main.post { if (!closed) draftSaveError = !ok }
         }

@@ -116,15 +116,17 @@ class LocalHttpAndContentProviderTest {
             val body = authConn.inputStream.bufferedReader().readText()
             assertEquals("success", JSONObject(body).getString("status"))
 
-            // POST with null JSON body returns 400
-            val nullConn = (URL("http://127.0.0.1:$freePort/overlay_visible").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Authorization", "Bearer ${ConfigStore.authToken}")
-                setRequestProperty("Content-Type", "application/json")
-                outputStream.use { it.write("null".toByteArray()) }
+            for (invalid in listOf("null", "{\"visible\":")) {
+                val invalidConn = (URL("http://127.0.0.1:$freePort/overlay_visible").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer ${ConfigStore.authToken}")
+                    setRequestProperty("Content-Type", "application/json")
+                    outputStream.use { it.write(invalid.toByteArray()) }
+                }
+                assertEquals(400, invalidConn.responseCode)
+                invalidConn.disconnect()
             }
-            assertEquals(400, nullConn.responseCode)
         } finally {
             server.stop()
         }

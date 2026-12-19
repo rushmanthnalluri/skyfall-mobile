@@ -11,7 +11,8 @@ internal object ContextualHelp {
     fun describe(screen: Screen): String {
         val controls = screen.controls.filter { it.visibleToUser && it.enabled && !it.password }
         val labels = controls.filterNot(UiNodeElement::editable).map { normalize(it.label()) }
-        val choices = labels.filter { it in safeLabels && labels.count { other -> other == it } == 1 }
+        val matchCounts = screen.controls.groupingBy { normalize(it.label()) }.eachCount()
+        val choices = labels.filter { it in safeLabels && matchCounts[it] == 1 }
             .take(2).map { "tap $it" }
         val messages = screen.pkg in messageApps
         val focused = controls.any { it.editable && it.focused }

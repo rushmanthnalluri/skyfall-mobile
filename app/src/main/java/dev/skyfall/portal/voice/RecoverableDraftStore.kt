@@ -59,8 +59,24 @@ internal class RecoverableDraftStore(context: Context) {
         }.getOrDefault(false)
     }
 
+    enum class WriteResult { SAVED, DIFFERENT_DRAFT, FAILED }
+
+    /** Compare and write under the same lock as the opt-in setting. */
+    fun checkpoint(expected: String, text: String): WriteResult = synchronized(lock) {
+        if (!enabled) return@synchronized WriteResult.FAILED
+        val existing = load()
+        if (existing != null && existing != expected) return@synchronized WriteResult.DIFFERENT_DRAFT
+        if (save(text)) WriteResult.SAVED else WriteResult.FAILED
+    }
+
+    fun clearIfMatches(text: String) = synchronized(lock) {
+        load() == text && clear()
+    }
+
     fun load(): String? = synchronized(lock) {
         if (!enabled) return@synchronized null
+        val base = file.baseFile
+        if (!base.exists() && !File(base.path + ".bak").exists()) return@synchronized null
         runCatching {
             val bytes = file.openRead().use { input ->
                 val buffer = ByteArray(MAX_RECORD + 1)
@@ -78,8 +94,10 @@ internal class RecoverableDraftStore(context: Context) {
             val iv = bytes.copyOfRange(1, 1 + IV_SIZE)
             cipher.init(Cipher.DECRYPT_MODE, checkNotNull(key()), GCMParameterSpec(TAG_SIZE * 8, iv))
             cipher.doFinal(bytes, 1 + IV_SIZE, bytes.size - 1 - IV_SIZE)
-                .toString(Charsets.UTF_8).takeIf { it.isNotBlank() && it.length <= LIMIT }
-        }.getOrNull()
+                .toString(Charsets.UTF_8).also { check(it.isNotBlank() && it.length <= LIMIT) }
+        }.getOrElse {
+            throw VoiceProblem("Could not read the saved draft. It was kept. Try again or say discard saved draft.")
+        }
     }
 
     fun clear(): Boolean = synchronized(lock) {

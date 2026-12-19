@@ -61,3 +61,46 @@ class ProtocolReliabilityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ConnectionError):
             await hub.rpc_call("test", "state")
         self.assertEqual(device.pending, {})
+
+class RpcDeadlineTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unsolicited_events_do_not_extend_rpc_deadline(self):
+        async def next_event():
+            await asyncio.sleep(0.012)
+            return SimpleNamespace(opcode=OP_TEXT, text='{"method":"events/device"}')
+
+        ws = SimpleNamespace(recv=next_event, send_text=AsyncMock(), close=AsyncMock())
+        with patch("companion.skyfall_sdk.client.connect_websocket", new=AsyncMock(return_value=ws)):
+            task = asyncio.create_task(SkyfallClient(timeout=0.05).ws_rpc("state"))
+            try:
+                done, _ = await asyncio.wait({task}, timeout=0.3)
+                self.assertIn(task, done, "unrelated events kept the RPC open past its deadline")
+                with self.assertRaises(TimeoutError):
+                    task.result()
+            finally:
+                if not task.done():
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
+        ws.close.assert_awaited_once()
+
+    async def test_non_object_rpc_frames_do_not_break_active_request(self):
+        ws = SimpleNamespace(close=AsyncMock())
+        request_id = ""
+        frames = iter(("[]", None))
+
+        async def capture(message):
+            nonlocal request_id
+            import json
+            request_id = json.loads(message)["id"]
+
+        async def next_frame():
+            import json
+            payload = next(frames)
+            return SimpleNamespace(opcode=OP_TEXT, text=payload if payload else json.dumps(
+                {"id": request_id, "status": "success", "result": 42}
+            ))
+
+        ws.send_text = capture
+        ws.recv = next_frame
+        with patch("companion.skyfall_sdk.client.connect_websocket", new=AsyncMock(return_value=ws)):
+            self.assertEqual(await SkyfallClient().ws_rpc("state"), 42)

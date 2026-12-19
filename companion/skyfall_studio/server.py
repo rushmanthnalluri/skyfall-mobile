@@ -53,7 +53,7 @@ class ReverseHubState:
                 "transport": "reverse_ws",
                 "connectedAt": d.connected_at,
             }
-            for d in self.devices.values()
+            for d in self.devices.copy().values()
         ]
         if self.adb_client is not None and self.adb_device_id:
             out.append(
@@ -150,21 +150,23 @@ class ReverseHubState:
         except Exception:
             pass
         finally:
-            if self.devices.get(device_id) is device:
+            was_current = self.devices.get(device_id) is device
+            if was_current:
                 del self.devices[device_id]
             for fut in device.pending.values():
                 if not fut.done():
                     fut.set_exception(ConnectionError("Device disconnected"))
             device.pending.clear()
             await conn.close()
-            self.events.appendleft(
-                {
-                    "deviceId": device_id,
-                    "type": "UPLINK_DISCONNECTED",
-                    "timestamp": int(time.time() * 1000),
-                    "payload": {},
-                }
-            )
+            if was_current and device_id not in self.devices:
+                self.events.appendleft(
+                    {
+                        "deviceId": device_id,
+                        "type": "UPLINK_DISCONNECTED",
+                        "timestamp": int(time.time() * 1000),
+                        "payload": {},
+                    }
+                )
 
     async def rpc_call(
         self,
@@ -262,8 +264,17 @@ def make_http_handler(hub: ReverseHubState):
                 self._send_json(403, {"error": "Cross-origin control is disabled"})
                 return
             parsed = urlparse(self.path)
-            length = int(self.headers.get("Content-Length", "0"))
-            body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 1024 * 1024:
+                    self._send_json(413, {"status": "error", "error": "Invalid request size"})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+                if not isinstance(body, dict):
+                    raise ValueError("Expected an object")
+            except (ValueError, UnicodeError):
+                self._send_json(400, {"status": "error", "error": "Expected a JSON object"})
+                return
 
             if parsed.path == "/api/adb/connect":
                 try:
@@ -276,9 +287,12 @@ def make_http_handler(hub: ReverseHubState):
             if parsed.path == "/api/rpc":
                 device_id = body.get("deviceId", "")
                 method = body.get("method", "")
-                params = body.get("params") or {}
-                if not device_id or not method:
+                params = body.get("params", {})
+                if not isinstance(device_id, str) or not device_id.strip() or not isinstance(method, str) or not method.strip():
                     self._send_json(400, {"status": "error", "error": "deviceId and method are required"})
+                    return
+                if not isinstance(params, dict):
+                    self._send_json(400, {"status": "error", "error": "params must be an object"})
                     return
                 if hub.loop is None:
                     self._send_json(500, {"status": "error", "error": "Async loop unavailable"})

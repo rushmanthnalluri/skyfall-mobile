@@ -75,10 +75,15 @@ class SkyfallClient:
                 err.close()
             try:
                 parsed_err = json.loads(err_body)
-                raise SkyfallRpcError(parsed_err.get("error", err_body)) from err
+                message = parsed_err.get("error", err_body) if isinstance(parsed_err, dict) else err_body
+                raise SkyfallRpcError(f"HTTP {err.code}: {message}") from err
             except json.JSONDecodeError as je:
                 raise SkyfallRpcError(f"HTTP {err.code}: {err_body}") from je
 
+        except (UnicodeError, json.JSONDecodeError) as err:
+            raise SkyfallRpcError("Skyfall returned an invalid JSON response") from err
+        if not isinstance(parsed, dict) or parsed.get("status") not in ("success", "error"):
+            raise SkyfallRpcError("Skyfall returned an invalid response envelope")
         if parsed.get("status") == "error":
             raise SkyfallRpcError(parsed.get("error", "Unknown error"))
         return parsed.get("result")
@@ -180,18 +185,26 @@ class SkyfallClient:
     async def ws_rpc(self, method: str, params: Optional[Dict[str, Any]] = None) -> Any:
         ws = await connect_websocket(self.base_ws_url, timeout=self.timeout)
         req_id = str(uuid.uuid4())
+        clock = asyncio.get_running_loop().time
+        deadline = clock() + self.timeout
         try:
-            await ws.send_text(json.dumps({"id": req_id, "method": method, "params": params or {}}))
+            await asyncio.wait_for(
+                ws.send_text(json.dumps({"id": req_id, "method": method, "params": params or {}})),
+                timeout=self.timeout,
+            )
             while True:
-                frame = await asyncio.wait_for(ws.recv(), timeout=self.timeout)
+                frame = await asyncio.wait_for(ws.recv(), timeout=deadline - clock())
                 if frame is None:
                     raise SkyfallRpcError("WebSocket closed before response")
                 if frame.opcode == OP_BINARY:
                     if len(frame.payload) >= 36 and frame.payload[:36].decode("utf-8", errors="ignore").strip() == req_id:
                         return frame.payload[36:]
                     continue
-                msg = json.loads(frame.text)
-                if str(msg.get("id")) != req_id:
+                try:
+                    msg = json.loads(frame.text)
+                except (ValueError, UnicodeError):
+                    continue
+                if not isinstance(msg, dict) or str(msg.get("id")) != req_id:
                     continue
                 if msg.get("status") == "error":
                     raise SkyfallRpcError(msg.get("error", "RPC error"))

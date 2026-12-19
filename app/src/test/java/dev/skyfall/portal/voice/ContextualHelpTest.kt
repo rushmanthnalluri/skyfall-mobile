@@ -26,6 +26,7 @@ class ContextualHelpTest {
         assertTrue(help(control("Search")).contains("tap search"))
         assertFalse(help(control("Search"), control("Search")).contains("tap search"))
         assertFalse(help(control("Search").copy(enabled = false)).contains("tap search"))
+        assertFalse(help(control("Search"), control("Search").copy(enabled = false)).contains("tap search"))
         assertTrue(help().contains("No interactive controls"))
     }
 }
